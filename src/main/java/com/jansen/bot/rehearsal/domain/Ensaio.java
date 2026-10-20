@@ -92,4 +92,16 @@ public class Ensaio {
     public List<Remarcacao> historicoRemarcacoes() { return Collections.unmodifiableList(historicoRemarcacoes); }
 
     public List<Voto> votos() { return List.copyOf(votos.values()); }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if(!(o instanceof Ensaio other)) return false;
+        return id.equals(other.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return id.hashCode();
+    }
 }
