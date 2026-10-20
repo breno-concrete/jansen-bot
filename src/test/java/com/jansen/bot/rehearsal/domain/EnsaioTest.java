@@ -5,13 +5,11 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class EnsaioTest {
 
@@ -132,5 +130,50 @@ class EnsaioTest {
         ensaio.registrarVoto("11999992222", Voto.Escolha.NAO, CRIADO_EM);
 
         assertEquals(2, ensaio.votos().size());
+    }
+
+
+    private Ensaio carregarDoBanco(String id) {
+        Instant agora = Instant.parse("2026-10-20T19:00:00Z");
+        return Ensaio.reconstituir(
+                id,
+                TipoEnsaio.values()[0],   // qualquer tipo serve aqui
+                "terça 19h",
+                "Estúdio",
+                agora,
+                agora.plusSeconds(12 * 3600),
+                Ensaio.Status.VOTACAO_ABERTA,
+                Ensaio.DecisaoFinal.PENDENTE,
+                List.of(),
+                List.of()
+        );
+    }
+
+
+    @Test
+    void doisObjetosComMesmoIdSaoIguais() {
+        Ensaio a = carregarDoBanco("abc");
+        Ensaio b = carregarDoBanco("abc");
+
+        assertNotSame(a, b);
+        assertEquals(a, b);
+    }
+
+    @Test
+    void hashSetEncontraEnsaioCarregadoDeNovo() {
+        Set<Ensaio> ensaios = new HashSet<>();
+        ensaios.add(carregarDoBanco("abc"));
+
+        Ensaio mesmoEnsaio = carregarDoBanco("abc");
+
+        assertTrue(ensaios.contains(mesmoEnsaio), "o set deveria achar o ensaio");
+    }
+
+    @Test
+    void hashSetNaoAceitaDuplicata() {
+        Set<Ensaio> ensaios = new HashSet<>();
+        ensaios.add(carregarDoBanco("abc"));
+        ensaios.add(carregarDoBanco("abc"));
+        assertEquals(1, ensaios.size(), "o set não deveria aceitar duplicatas");
     }
 }
