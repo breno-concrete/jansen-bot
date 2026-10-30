@@ -15,8 +15,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -360,6 +362,14 @@ class RehearsalVotingServiceTest {
             consultas++;
             return porTipo.get(tipo);
         }
+
+        @Override
+        public Map<String, String> buscarNomesElegiveis(TipoEnsaio tipo) {
+            consultas++;
+            Map<String, String> nomes = new java.util.LinkedHashMap<>();
+            porTipo.get(tipo).forEach(telefone -> nomes.put(telefone, "Nome " + telefone.substring(telefone.length() - 4)));
+            return nomes;
+        }
     }
 
     static class FakeRehearsalRepository implements RehearsalRepositoryPort {
@@ -367,6 +377,8 @@ class RehearsalVotingServiceTest {
 
         @Override
         public void salvar(Ensaio ensaio) {
+            // como no banco: salvar de novo o mesmo id atualiza, não duplica
+            salvos.remove(ensaio);
             salvos.add(ensaio);
         }
 
@@ -379,6 +391,269 @@ class RehearsalVotingServiceTest {
         public List<Ensaio> buscarComVotacaoAberta() {
             return salvos.stream().filter(e -> e.status() == Ensaio.Status.VOTACAO_ABERTA).toList();
         }
+
+        @Override
+        public Optional<Ensaio> buscarMaisRecente(TipoEnsaio tipo) {
+            return salvos.stream()
+                    .filter(e -> tipo == null || e.tipo() == tipo)
+                    .max(Comparator.comparing(Ensaio::criadoEm));
+        }
+    }
+
+    @Test
+    @DisplayName("FR-006/FR-010: quando o último elegível vota, a votação encerra e a líder recebe o relatório")
+    void ultimoVoto_encerraEEnviaRelatorioParaALider() {
+        Ensaio ensaio = service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "01/11/2026 17:30", "igreja");
+
+        service.registrarVoto(MEMBRO, Voto.Escolha.SIM, null);
+        assertTrue(notificacao.paraLider.isEmpty(), "ainda falta um voto");
+
+        service.registrarVoto(MEMBRO_2, Voto.Escolha.NAO, null);
+
+        assertEquals(Ensaio.Status.ENCERRADA, repositorio.buscarPorId(ensaio.id()).orElseThrow().status());
+        assertEquals(1, notificacao.paraLider.size());
+        assertEquals("""
+                *Relatório do ensaio geral*
+                Data e hora: 01/11/2026 17:30
+                Local: igreja
+
+                Confirmados: 1
+                Recusaram: 1
+                Não responderam: 0
+                Presença: 50,0% (1 de 2)""", notificacao.paraLider.get(0));
+    }
+
+    @Test
+    @DisplayName("FR-012: com 50% ou mais de sim, o relatório não traz a pergunta extra")
+    void relatorioComQuorum_naoTrazPerguntaExtra() {
+        service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "01/11/2026 17:30", "igreja");
+
+        service.registrarVoto(MEMBRO, Voto.Escolha.SIM, null);
+        service.registrarVoto(MEMBRO_2, Voto.Escolha.SIM, null);
+
+        assertFalse(notificacao.paraLider.get(0).contains("mesmo assim"));
+    }
+
+    @Test
+    @DisplayName("FR-011: abaixo de 50% de sim, o relatório pergunta à líder se o ensaio vai acontecer")
+    void relatorioAbaixoDoQuorum_trazPerguntaExtra() {
+        service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "01/11/2026 17:30", "igreja");
+
+        service.registrarVoto(MEMBRO, Voto.Escolha.NAO, null);
+        service.registrarVoto(MEMBRO_2, Voto.Escolha.NAO, null);
+
+        assertTrue(notificacao.paraLider.get(0).endsWith(
+                "\n\nA confirmação ficou abaixo de 50%. O ensaio vai acontecer mesmo assim?"),
+                notificacao.paraLider.get(0));
+    }
+
+    @Test
+    @DisplayName("FR-005/FR-010: o último votante também recebe a confirmação do próprio voto")
+    void ultimoVoto_tambemConfirmaParaQuemVotou() {
+        service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "01/11/2026 17:30", "igreja");
+
+        service.registrarVoto(MEMBRO, Voto.Escolha.SIM, null);
+        service.registrarVoto(MEMBRO_2, Voto.Escolha.SIM, null);
+
+        assertEquals(2, notificacao.paraIntegrante.size());
+    }
+
+    @Test
+    @DisplayName("FR-016: voto em votação encerrada é descartado, sem confirmação nem novo relatório")
+    void votoEmVotacaoEncerrada_ehDescartado() {
+        Ensaio ensaio = service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "01/11/2026 17:30", "igreja");
+        service.registrarVoto(MEMBRO, Voto.Escolha.SIM, null);
+        service.registrarVoto(MEMBRO_2, Voto.Escolha.SIM, null);
+
+        service.registrarVoto(ensaio.id(), MEMBRO, Voto.Escolha.NAO);
+
+        assertEquals(2, notificacao.paraIntegrante.size());
+        assertEquals(1, notificacao.paraLider.size());
+    }
+
+    private RehearsalVotingService serviceEm(Instant agora) {
+        LeaderPolicyPort politica = telefone -> Set.of(LIDER).contains(telefone);
+        return new RehearsalVotingService(repositorio, notificacao, () -> agora, politica, integrantes);
+    }
+
+    @Test
+    @DisplayName("FR-008: processarPrazos lembra só os pendentes, uma vez, sem incluir a líder")
+    void processarPrazos_vinteETresHoras_lembraPendentesUmaVez() {
+        service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "01/11/2026 17:30", "igreja");
+        service.registrarVoto(MEMBRO, Voto.Escolha.SIM, null);
+        RehearsalVotingService depois = serviceEm(AGORA.plus(Duration.ofHours(23)));
+
+        depois.processarPrazos();
+        depois.processarPrazos();
+
+        assertEquals(2, notificacao.paraTodos.size(), "o pedido inicial e um único lembrete");
+        Notificacao lembrete = notificacao.paraTodos.get(1);
+        assertEquals(List.of(MEMBRO_2), lembrete.telefones());
+        assertEquals("""
+                *Lembrete: ensaio geral*
+                Data e hora: 01/11/2026 17:30
+                Local: igreja
+
+                Falta 1 hora para encerrar a votação e ainda não recebi sua resposta.
+                Responda *SIM* ou *NÃO* e o tipo do ensaio. Exemplo: *sim, geral*.""", lembrete.mensagem());
+        assertTrue(notificacao.paraLider.isEmpty());
+    }
+
+    @Test
+    @DisplayName("FR-007: antes de 23h, processarPrazos não faz nada")
+    void processarPrazos_antesDoLembrete_naoFazNada() {
+        service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "01/11/2026 17:30", "igreja");
+
+        serviceEm(AGORA.plus(Duration.ofHours(22))).processarPrazos();
+
+        assertEquals(1, notificacao.paraTodos.size());
+        assertTrue(notificacao.paraLider.isEmpty());
+    }
+
+    @Test
+    @DisplayName("FR-007/FR-009/FR-010: com 24h, encerra, persiste e manda o relatório com quem não respondeu")
+    void processarPrazos_vinteEQuatroHoras_encerraERelata() {
+        Ensaio ensaio = service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "01/11/2026 17:30", "igreja");
+        service.registrarVoto(MEMBRO, Voto.Escolha.SIM, null);
+        RehearsalVotingService depois = serviceEm(AGORA.plus(Duration.ofHours(24)));
+
+        depois.processarPrazos();
+        depois.processarPrazos();
+
+        assertEquals(Ensaio.Status.ENCERRADA, repositorio.buscarPorId(ensaio.id()).orElseThrow().status());
+        assertEquals(1, notificacao.paraLider.size());
+        assertTrue(notificacao.paraLider.get(0).contains("Não responderam: 1"), notificacao.paraLider.get(0));
+        assertEquals(1, notificacao.paraTodos.size(), "sem lembrete depois do prazo");
+    }
+
+    @Test
+    @DisplayName("Edge Case: ensaios abertos em paralelo têm prazos independentes")
+    void processarPrazos_ensaiosEmParalelo_prazosIndependentes() {
+        service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "01/11/2026 17:30", "igreja");
+        serviceEm(AGORA.plus(Duration.ofHours(6)))
+                .criarEnsaio(LIDER, TipoEnsaio.GERAL, "02/11/2026 17:30", "igreja");
+
+        serviceEm(AGORA.plus(Duration.ofHours(24))).processarPrazos();
+
+        assertEquals(1, notificacao.paraLider.size());
+        assertEquals(1, repositorio.buscarComVotacaoAberta().size());
+    }
+
+    @Test
+    @DisplayName("FR-015: remarcar por quem não é líder lança exceção e não altera o ensaio")
+    void remarcar_naoLider_rejeitaSemAlterar() {
+        Ensaio ensaio = service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "01/11/2026 17:30", "igreja");
+
+        assertThrows(NaoAutorizadoException.class,
+                () -> service.remarcar(MEMBRO, null, "08/11/2026 19:00"));
+
+        assertEquals("01/11/2026 17:30", repositorio.buscarPorId(ensaio.id()).orElseThrow().dataHora());
+        assertEquals(1, notificacao.paraTodos.size());
+    }
+
+    @Test
+    @DisplayName("FR-014: remarcar persiste a nova data e avisa todos os elegíveis, menos a líder, que foi remarcado")
+    void remarcar_lider_persisteEAvisaTodos() {
+        Ensaio ensaio = service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "01/11/2026 17:30", "igreja");
+        service.registrarVoto(MEMBRO, Voto.Escolha.SIM, null);
+
+        Ensaio remarcado = service.remarcar(LIDER, null, "08/11/2026 19:00");
+
+        assertEquals(ensaio.id(), remarcado.id());
+        assertEquals("08/11/2026 19:00", repositorio.buscarPorId(ensaio.id()).orElseThrow().dataHora());
+        assertTrue(repositorio.buscarPorId(ensaio.id()).orElseThrow().votos().isEmpty());
+        Notificacao aviso = notificacao.paraTodos.get(1);
+        assertEquals(List.of(MEMBRO, MEMBRO_2), aviso.telefones());
+        assertEquals("""
+                *Ensaio geral REMARCADO*
+
+                Nova data e hora: 08/11/2026 19:00
+                Local: igreja
+
+                A votação recomeçou e a resposta anterior não vale mais.
+                Você vai estar presente?
+                Responda *SIM* ou *NÃO* e o tipo do ensaio. Exemplo: *sim, geral*.""", aviso.mensagem());
+    }
+
+    @Test
+    @DisplayName("FR-013: decisão de 2026-10-30, sem tipo remarca o ensaio criado por último")
+    void remarcar_semTipo_escolheOMaisRecente() {
+        Ensaio antigo = service.criarEnsaio(LIDER, TipoEnsaio.VOCAL, "01/11/2026 17:30", "igreja");
+        Ensaio recente = serviceEm(AGORA.plusSeconds(60))
+                .criarEnsaio(LIDER, TipoEnsaio.GERAL, "02/11/2026 17:30", "igreja");
+
+        assertEquals(recente.id(), serviceEm(AGORA.plusSeconds(120)).remarcar(LIDER, null, "08/11/2026 19:00").id());
+        assertEquals("01/11/2026 17:30", repositorio.buscarPorId(antigo.id()).orElseThrow().dataHora());
+    }
+
+    @Test
+    @DisplayName("FR-013: decisão de 2026-10-30, com tipo remarca o mais recente daquele tipo")
+    void remarcar_comTipo_filtraPeloTipo() {
+        Ensaio vocal = service.criarEnsaio(LIDER, TipoEnsaio.VOCAL, "01/11/2026 17:30", "igreja");
+        serviceEm(AGORA.plusSeconds(60)).criarEnsaio(LIDER, TipoEnsaio.GERAL, "02/11/2026 17:30", "igreja");
+
+        assertEquals(vocal.id(),
+                serviceEm(AGORA.plusSeconds(120)).remarcar(LIDER, TipoEnsaio.VOCAL, "08/11/2026 19:00").id());
+    }
+
+    @Test
+    @DisplayName("FR-013: sem ensaio para remarcar, lança EnsaioNaoEncontradoException e não avisa ninguém")
+    void remarcar_semEnsaio_lancaExcecao() {
+        assertThrows(EnsaioNaoEncontradoException.class,
+                () -> service.remarcar(LIDER, null, "08/11/2026 19:00"));
+
+        assertTrue(notificacao.paraTodos.isEmpty());
+    }
+
+    @Test
+    @DisplayName("T054: resumo de presença do ensaio mais recente separa quem vai, quem não vai e quem não respondeu")
+    void resumoDePresenca_separaPorResposta() {
+        integrantes = new FakeIntegrantes(LIDER, MEMBRO, MEMBRO_2, "5511999993333");
+        service = serviceEm(AGORA);
+        service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "01/11/2026 17:30", "igreja");
+        service.registrarVoto(MEMBRO, Voto.Escolha.SIM, null);
+        service.registrarVoto(MEMBRO_2, Voto.Escolha.NAO, null);
+
+        assertEquals("""
+                *Presença no ensaio geral*
+                Data e hora: 01/11/2026 17:30
+                Local: igreja
+
+                *Confirmados (1):*
+                - Nome 1111
+
+                *Não vão (1):*
+                - Nome 2222
+
+                *Sem resposta (1):*
+                - Nome 3333""", service.resumoDePresenca(null).orElseThrow());
+    }
+
+    @Test
+    @DisplayName("T054: quem não respondeu no prazo aparece como sem resposta, e lista vazia mostra 'ninguém'")
+    void resumoDePresenca_naoRespondeuEListaVazia() {
+        service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "01/11/2026 17:30", "igreja");
+        serviceEm(AGORA.plus(Duration.ofHours(24))).processarPrazos();
+
+        String resumo = service.resumoDePresenca(null).orElseThrow();
+
+        assertTrue(resumo.contains("*Confirmados (0):*\n- ninguém"), resumo);
+        assertTrue(resumo.contains("*Sem resposta (2):*\n- Nome 1111\n- Nome 2222"), resumo);
+    }
+
+    @Test
+    @DisplayName("T054: com tipo, o resumo é do ensaio mais recente daquele tipo")
+    void resumoDePresenca_comTipo() {
+        service.criarEnsaio(LIDER, TipoEnsaio.VOCAL, "01/11/2026 17:30", "igreja");
+        serviceEm(AGORA.plusSeconds(60)).criarEnsaio(LIDER, TipoEnsaio.GERAL, "02/11/2026 17:30", "igreja");
+
+        assertTrue(service.resumoDePresenca(TipoEnsaio.VOCAL).orElseThrow().startsWith("*Presença no ensaio vocal*"));
+    }
+
+    @Test
+    @DisplayName("T054: sem ensaio, não há resumo")
+    void resumoDePresenca_semEnsaio() {
+        assertTrue(service.resumoDePresenca(null).isEmpty());
     }
 
     record Notificacao(List<String> telefones, String mensagem) {}

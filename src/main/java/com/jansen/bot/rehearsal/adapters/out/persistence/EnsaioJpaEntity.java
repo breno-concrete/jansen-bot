@@ -51,6 +51,9 @@ class EnsaioJpaEntity {
     @Column(name = "decisao_final", nullable = false)
     private Ensaio.DecisaoFinal decisaoFinal;
 
+    @Column(name = "lembrete_enviado_em")
+    private Instant lembreteEnviadoEm;
+
     @ElementCollection
     @CollectionTable(name = "ensaio_remarcacao", joinColumns = @JoinColumn(name = "ensaio_id"))
     @OrderBy("remarcadoEm ASC")
@@ -74,6 +77,7 @@ class EnsaioJpaEntity {
         e.prazoVotacaoEm = ensaio.prazoVotacaoEm();
         e.status = ensaio.status();
         e.decisaoFinal = ensaio.decisaoFinal();
+        e.lembreteEnviadoEm = ensaio.lembreteEnviadoEm();
         ensaio.historicoRemarcacoes().forEach(r ->
                 e.historicoRemarcacoes.add(new RemarcacaoEmbeddable(r.dataHora(), r.remarcadoEm())));
         ensaio.votos().forEach(v ->
@@ -89,7 +93,7 @@ class EnsaioJpaEntity {
                 .map(v -> new Voto(v.integranteId, id, v.escolha, v.respondidoEm))
                 .toList();
         return Ensaio.reconstituir(id, tipo, dataHora, local, criadoEm, prazoVotacaoEm, status, decisaoFinal,
-                historico, votosDominio);
+                historico, votosDominio, lembreteEnviadoEm);
     }
 
     @Embeddable

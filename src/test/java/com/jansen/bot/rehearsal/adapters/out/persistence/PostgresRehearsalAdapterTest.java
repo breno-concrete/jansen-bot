@@ -47,6 +47,9 @@ class PostgresRehearsalAdapterTest {
     @Autowired
     private PostgresRehearsalAdapter adapter;
 
+    @Autowired
+    private jakarta.persistence.EntityManager entityManager;
+
     @Test
     @DisplayName("FR-019: salvar + buscarPorId preservam o tipo de cada ensaio (vocal, instrumental, geral)")
     void salvarEBuscarPorId_preservaOTipo() {
@@ -145,5 +148,59 @@ class PostgresRehearsalAdapterTest {
         adapter.salvar(ensaio);
 
         assertEquals(ensaio.votos(), adapter.buscarPorId(ensaio.id()).orElseThrow().votos());
+    }
+
+    @Test
+    @DisplayName("FR-008/FR-009: lembrete enviado e voto NAO_RESPONDEU sem data sobrevivem à persistência")
+    void persisteLembreteENaoRespondeu() {
+        Ensaio ensaio = Ensaio.criar(TipoEnsaio.GERAL, "2026-09-25 19:00", "Estúdio X", CRIADO_EM);
+        Instant lembrete = CRIADO_EM.plusSeconds(23 * 3600);
+        ensaio.registrarLembrete(java.util.Set.of("a"), lembrete);
+        ensaio.encerrarPorPrazo(java.util.Set.of("a"), CRIADO_EM.plusSeconds(24 * 3600));
+
+        adapter.salvar(ensaio);
+        entityManager.flush();
+        entityManager.clear();
+
+        Ensaio lido = adapter.buscarPorId(ensaio.id()).orElseThrow();
+        assertEquals(lembrete, lido.lembreteEnviadoEm());
+        assertEquals(Ensaio.Status.ENCERRADA, lido.status());
+        assertEquals(Voto.Escolha.NAO_RESPONDEU, lido.votos().get(0).escolha());
+        assertEquals(null, lido.votos().get(0).respondidoEm());
+    }
+
+    @Test
+    @DisplayName("FR-013: busca o ensaio mais recente, com ou sem filtro de tipo, inclusive encerrado")
+    void buscaOMaisRecente() {
+        Ensaio vocal = Ensaio.criar(TipoEnsaio.VOCAL, "2026-09-25 19:00", "Estúdio X", CRIADO_EM);
+        Ensaio geral = Ensaio.criar(TipoEnsaio.GERAL, "2026-09-26 19:00", "Estúdio X", CRIADO_EM.plusSeconds(60));
+        vocal.encerrarPorPrazo(java.util.Set.of(), CRIADO_EM.plusSeconds(24 * 3600));
+        adapter.salvar(vocal);
+        adapter.salvar(geral);
+
+        assertEquals(geral.id(), adapter.buscarMaisRecente(null).orElseThrow().id());
+        assertEquals(vocal.id(), adapter.buscarMaisRecente(TipoEnsaio.VOCAL).orElseThrow().id());
+        assertTrue(adapter.buscarMaisRecente(TipoEnsaio.INSTRUMENTAL).isEmpty());
+    }
+
+    @Test
+    @DisplayName("FR-014: remarcar apaga os votos antigos no banco e grava o histórico")
+    void remarcar_apagaVotosEGravaHistorico() {
+        Ensaio ensaio = Ensaio.criar(TipoEnsaio.GERAL, "2026-09-25 19:00", "Estúdio X", CRIADO_EM);
+        ensaio.registrarVoto("a", Voto.Escolha.SIM, CRIADO_EM.plusSeconds(60));
+        adapter.salvar(ensaio);
+        entityManager.flush();
+        entityManager.clear();
+
+        Ensaio lido = adapter.buscarPorId(ensaio.id()).orElseThrow();
+        lido.remarcar("2026-09-27 19:00", CRIADO_EM.plusSeconds(120));
+        adapter.salvar(lido);
+        entityManager.flush();
+        entityManager.clear();
+
+        Ensaio relido = adapter.buscarPorId(ensaio.id()).orElseThrow();
+        assertEquals("2026-09-27 19:00", relido.dataHora());
+        assertTrue(relido.votos().isEmpty());
+        assertEquals(1, relido.historicoRemarcacoes().size());
     }
 }

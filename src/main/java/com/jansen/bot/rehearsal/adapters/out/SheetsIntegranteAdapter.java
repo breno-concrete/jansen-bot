@@ -6,7 +6,10 @@ import com.jansen.bot.repository.GoogleSheetsRepository;
 import com.jansen.bot.rehearsal.ports.IntegranteRepositoryPort;
 import org.springframework.stereotype.Component;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * Adapter de {@link IntegranteRepositoryPort} sobre o cadastro de membros do Google Sheets
@@ -24,12 +27,21 @@ public class SheetsIntegranteAdapter implements IntegranteRepositoryPort {
 
     @Override
     public List<String> buscarTelefonesElegiveis(TipoEnsaio tipo) {
+        return elegiveis(tipo).map(Member::telefone).toList();
+    }
+
+    @Override
+    public Map<String, String> buscarNomesElegiveis(TipoEnsaio tipo) {
+        Map<String, String> nomes = new LinkedHashMap<>();
+        elegiveis(tipo).forEach(member -> nomes.put(member.telefone(), member.nome()));
+        return nomes;
+    }
+
+    private Stream<Member> elegiveis(TipoEnsaio tipo) {
         return repository.findAllMembers().stream()
                 .filter(Member::ativo)
                 .filter(m -> !isProjecao(m))
-                .filter(m -> convocadoPara(m, tipo))
-                .map(Member::telefone)
-                .toList();
+                .filter(m -> convocadoPara(m, tipo));
     }
 
     /** FR-019: vocal = instrumento vocal/voz; instrumental = os demais; geral = todos. */

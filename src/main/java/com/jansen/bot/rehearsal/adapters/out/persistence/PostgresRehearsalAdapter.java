@@ -1,6 +1,7 @@
 package com.jansen.bot.rehearsal.adapters.out.persistence;
 
 import com.jansen.bot.rehearsal.domain.Ensaio;
+import com.jansen.bot.rehearsal.domain.TipoEnsaio;
 import com.jansen.bot.rehearsal.ports.RehearsalRepositoryPort;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,5 +37,14 @@ public class PostgresRehearsalAdapter implements RehearsalRepositoryPort {
         return repository.findByStatus(Ensaio.Status.VOTACAO_ABERTA).stream()
                 .map(EnsaioJpaEntity::paraDominio)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Ensaio> buscarMaisRecente(TipoEnsaio tipo) {
+        Optional<EnsaioJpaEntity> ensaio = tipo == null
+                ? repository.findFirstByOrderByCriadoEmDesc()
+                : repository.findFirstByTipoOrderByCriadoEmDesc(tipo);
+        return ensaio.map(EnsaioJpaEntity::paraDominio);
     }
 }

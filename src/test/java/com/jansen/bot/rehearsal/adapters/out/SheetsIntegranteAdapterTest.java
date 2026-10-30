@@ -10,6 +10,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.when;
@@ -70,4 +71,14 @@ class SheetsIntegranteAdapterTest {
         assertEquals(List.of("5511111111111"), telefones);
     }
 
+    @Test
+    @DisplayName("T054: devolve o nome dos mesmos elegíveis, na ordem do cadastro")
+    void buscarNomesElegiveis_mesmosElegiveisComNome() {
+        cadastroDeTodosOsInstrumentos();
+
+        Map<String, String> nomes = new SheetsIntegranteAdapter(repository).buscarNomesElegiveis(TipoEnsaio.VOCAL);
+
+        assertEquals(List.of("5522222222222", "5533333333333"), List.copyOf(nomes.keySet()));
+        assertEquals("Nome", nomes.get("5522222222222"));
+    }
 }
