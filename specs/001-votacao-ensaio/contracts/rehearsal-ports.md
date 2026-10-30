@@ -11,7 +11,7 @@ Evolution, um teste fake) deve satisfazer estas interfaces.
 public interface RehearsalVotingUseCase {
     Ensaio criarEnsaio(String telefoneSolicitante, LocalDateTime dataHora, String local);
     void registrarVoto(String telefoneIntegrante, Voto.Escolha escolha, TipoEnsaio tipoInformado);
-    Ensaio remarcar(String telefoneSolicitante, String ensaioId, LocalDateTime novaDataHora);
+    Ensaio remarcar(String telefoneSolicitante, TipoEnsaio tipoInformado, String novaDataHora);
 }
 ```
 
@@ -60,7 +60,7 @@ public interface LeaderPolicyPort {
 - `EvolutionNotificationAdapter implements NotificationPort` — delega para `EvolutionClient`,
   reaproveitando `sendTextMessageSeries` para `notificarTodos`.
 - `ClockPort` em produção retorna `Instant.now()`; em teste, um fake com relógio controlável
-  — é o *seam* (Feathers) que permite testar o prazo de 12h/lembrete de 1h sem esperar de
+  — é o *seam* (Feathers) que permite testar o prazo de 24h/lembrete de 1h sem esperar de
   verdade.
 - `LeaderPolicyPort` existe para que `RehearsalVotingService` (aplicação) não dependa
   diretamente de `AppProperties` — mesmo motivo de isolar Sheets/Evolution atrás de porta

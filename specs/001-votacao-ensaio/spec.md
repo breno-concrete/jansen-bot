@@ -21,6 +21,11 @@
 - Q: Como a porcentagem de "sim" aparece no relatório quando a conta não é exata? → A: Com uma casa decimal (ex.: 3 de 8 aparece "37,5%").
 - Q: Se alguém fora do escopo do ensaio (ou a líder) mandar "sim/não", o bot responde? → A: Não. Ignora em silêncio, sem registrar; o bot só responde a mensagens que se encaixam nos casos de uso do integrante (ex.: pedir data de ensaio).
 
+### Session 2026-10-30
+
+- Prazo de votação alterado de 12h para 24h pelo Breno em 2026-10-30; o lembrete continua 1h antes do fim (na 23ª hora).
+- Q: Qual ensaio remarcar quando existe mais de um? → A: O criado por último, aberto ou encerrado; se a líder disser o tipo, o criado por último daquele tipo. A resposta informa qual foi remarcado.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Líder marca um ensaio e integrantes votam (Priority: P1)
@@ -56,19 +61,19 @@ Assim que todos os integrantes tiverem respondido (ou o prazo de votação se es
 
 ---
 
-### User Story 3 - Prazo de 12 horas, lembrete e marcação de "não respondeu" (Priority: P2)
+### User Story 3 - Prazo de 24 horas, lembrete e marcação de "não respondeu" (Priority: P2)
 
-Se nem todos os integrantes responderem, a votação permanece aberta por até 12 horas a partir da criação do ensaio. Uma hora antes do prazo terminar, o bot lembra quem ainda não respondeu. Se mesmo assim a pessoa não responder até o fim das 12 horas, a votação se encerra, esse integrante é tratado como "não" no relatório, mas com uma marcação especial de "não respondeu" (diferente de quem recusou explicitamente).
+Se nem todos os integrantes responderem, a votação permanece aberta por até 24 horas a partir da criação do ensaio. Uma hora antes do prazo terminar, o bot lembra quem ainda não respondeu. Se mesmo assim a pessoa não responder até o fim das 24 horas, a votação se encerra, esse integrante é tratado como "não" no relatório, mas com uma marcação especial de "não respondeu" (diferente de quem recusou explicitamente).
 
 **Why this priority**: Garante que a votação sempre chegue a uma conclusão dentro de um tempo previsível, mesmo com integrantes inativos — importante para a confiabilidade da feature, mas depende do fluxo básico (US1/US2) já existir.
 
-**Independent Test**: Pode ser testado marcando um ensaio, deixando pelo menos um integrante sem responder, avançando o tempo até 1 hora antes do prazo de 12h e conferindo que ele recebe um lembrete; avançando até o fim das 12h e conferindo que a votação se encerra, o relatório chega à líder, e o integrante aparece como "não respondeu" (e não como uma recusa comum).
+**Independent Test**: Pode ser testado marcando um ensaio, deixando pelo menos um integrante sem responder, avançando o tempo até 1 hora antes do prazo de 24h e conferindo que ele recebe um lembrete; avançando até o fim das 24h e conferindo que a votação se encerra, o relatório chega à líder, e o integrante aparece como "não respondeu" (e não como uma recusa comum).
 
 **Acceptance Scenarios**:
 
-1. **Given** um ensaio foi marcado e a votação está aberta há 11 horas, **When** um integrante ainda não respondeu, **Then** ele recebe uma mensagem de lembrete pedindo para confirmar presença.
-2. **Given** a votação está aberta há 12 horas e um integrante nunca respondeu, **When** o prazo se esgota, **Then** a votação se encerra, esse integrante é contabilizado como "não" no relatório com a tag "não respondeu", e o relatório atualizado é enviado à líder.
-3. **Given** um integrante recebeu o lembrete e respondeu sim/não antes do fim das 12 horas, **When** o prazo se esgota, **Then** sua resposta original (sim ou não) é usada no relatório, sem a tag "não respondeu".
+1. **Given** um ensaio foi marcado e a votação está aberta há 23 horas, **When** um integrante ainda não respondeu, **Then** ele recebe uma mensagem de lembrete pedindo para confirmar presença.
+2. **Given** a votação está aberta há 24 horas e um integrante nunca respondeu, **When** o prazo se esgota, **Then** a votação se encerra, esse integrante é contabilizado como "não" no relatório com a tag "não respondeu", e o relatório atualizado é enviado à líder.
+3. **Given** um integrante recebeu o lembrete e respondeu sim/não antes do fim das 24 horas, **When** o prazo se esgota, **Then** sua resposta original (sim ou não) é usada no relatório, sem a tag "não respondeu".
 
 ---
 
@@ -94,9 +99,9 @@ A qualquer momento a partir do dia em que o ensaio foi criado — com a votaçã
 - O que acontece se a líder pedir um novo ensaio enquanto já existe uma votação em andamento para outro ensaio? Ambos devem ser tratados como votações independentes, cada uma com seu próprio relatório e prazo.
 - O que acontece se um integrante responder algo diferente de "sim" ou "não"? A resposta não deve ser reconhecida como voto; o integrante continua pendente e pode tentar novamente.
 - O que acontece se um integrante marcado como "não respondeu" enviar sua resposta depois que o relatório já foi enviado à líder? A resposta chega fora do prazo; o voto tardio não deve reabrir a votação nem alterar o relatório já entregue.
-- O que acontece se a data/hora do ensaio marcado for menos de 12 horas no futuro? O prazo de votação de 12 horas continua valendo normalmente, mesmo que ultrapasse o horário do próprio ensaio.
+- O que acontece se a data/hora do ensaio marcado for menos de 24 horas no futuro? O prazo de votação de 24 horas continua valendo normalmente, mesmo que ultrapasse o horário do próprio ensaio.
 - O que acontece exatamente na fronteira de 50% (ex.: metade dos integrantes confirmou "sim")? Considera-se que atingiu o quórum — a pergunta extra de baixo quórum só é disparada quando a confirmação fica **abaixo** de 50%, não em caso de empate.
-- O que acontece se a líder remarcar o ensaio múltiplas vezes seguidas antes que qualquer integrante responda à remarcação anterior? Cada remarcação reinicia a votação e o prazo de 12 horas, valendo sempre a remarcação mais recente.
+- O que acontece se a líder remarcar o ensaio múltiplas vezes seguidas antes que qualquer integrante responda à remarcação anterior? Cada remarcação reinicia a votação e o prazo de 24 horas, valendo sempre a remarcação mais recente.
 
 ## Requirements *(mandatory)*
 
@@ -107,10 +112,10 @@ A qualquer momento a partir do dia em que o ensaio foi criado — com a votaçã
 - **FR-003**: Ao criar um ensaio, o sistema MUST enviar a todos os integrantes uma mensagem pedindo confirmação de presença (sim/não) para aquela data e horário. A mensagem MUST informar o tipo do ensaio e instruir o formato de resposta com o tipo (ex.: "Responda SIM ou NÃO e o tipo: sim, vocal").
 - **FR-004**: O sistema MUST aceitar apenas respostas "sim" ou "não" como voto válido; qualquer outra resposta MUST ser ignorada como voto (o integrante permanece pendente).
 - **FR-005**: Ao registrar o voto de um integrante (sim ou não), o sistema MUST enviar a esse integrante uma mensagem confirmando que a resposta foi recebida e registrada.
-- **FR-006**: O sistema MUST encerrar a votação assim que todos os integrantes tiverem respondido, mesmo antes do prazo de 12 horas.
-- **FR-007**: O sistema MUST encerrar a votação automaticamente 12 horas após a criação do ensaio (ou após uma remarcação), mesmo que nem todos tenham respondido.
-- **FR-008**: Uma hora antes do encerramento das 12 horas, o sistema MUST enviar um lembrete a cada integrante que ainda não respondeu.
-- **FR-009**: Ao encerrar a votação por prazo (12 horas) com integrantes sem resposta, o sistema MUST contabilizá-los como "não" no relatório, marcados com uma tag distinta de "não respondeu" (diferenciando-os de quem recusou explicitamente).
+- **FR-006**: O sistema MUST encerrar a votação assim que todos os integrantes tiverem respondido, mesmo antes do prazo de 24 horas.
+- **FR-007**: O sistema MUST encerrar a votação automaticamente 24 horas após a criação do ensaio (ou após uma remarcação), mesmo que nem todos tenham respondido.
+- **FR-008**: Uma hora antes do encerramento das 24 horas, o sistema MUST enviar um lembrete a cada integrante que ainda não respondeu.
+- **FR-009**: Ao encerrar a votação por prazo (24 horas) com integrantes sem resposta, o sistema MUST contabilizá-los como "não" no relatório, marcados com uma tag distinta de "não respondeu" (diferenciando-os de quem recusou explicitamente).
 - **FR-010**: Ao encerrar a votação (seja por todos terem respondido, seja por prazo esgotado), o sistema MUST enviar à líder um relatório com a contagem de confirmados, recusados, não respondidos e a porcentagem de "sim" sobre o total de integrantes elegíveis (FR-018), exibida com uma casa decimal (ex.: "37,5%").
 - **FR-011**: Quando a porcentagem de "sim" no relatório final for menor que 50%, o sistema MUST perguntar explicitamente à líder se o ensaio será realizado mesmo assim.
 - **FR-012**: Quando a porcentagem de "sim" no relatório final for 50% ou mais, o sistema MUST entregar o relatório à líder para que ela decida a confirmação do ensaio, sem necessariamente exigir uma resposta explícita de baixo quórum.
@@ -118,7 +123,7 @@ A qualquer momento a partir do dia em que o ensaio foi criado — com a votaçã
 - **FR-014**: Ao remarcar um ensaio, o sistema MUST iniciar uma nova rodada de votação (todos os integrantes voltam ao status pendente para a nova data/hora) e MUST enviar a todos uma mensagem deixando claro que o ensaio foi remarcado (incluindo a nova data/hora).
 - **FR-015**: O sistema MUST rejeitar pedidos de remarcação vindos de qualquer usuário que não seja a líder, mantendo o ensaio inalterado.
 - **FR-016**: Um voto recebido após o encerramento da votação (relatório já entregue) MUST ser descartado sem alterar o relatório já enviado nem reabrir a votação.
-- **FR-017**: O sistema MUST reiniciar o prazo de 12 horas de votação a cada remarcação, contando a partir do momento da remarcação.
+- **FR-017**: O sistema MUST reiniciar o prazo de 24 horas de votação a cada remarcação, contando a partir do momento da remarcação.
 
 - **FR-018**: O total de integrantes elegíveis de uma votação MUST ser calculado a partir do cadastro de integrantes vigente no momento (a quantidade de integrantes pode aumentar ou diminuir com o tempo, não é um número fixo), restrito ao tipo do ensaio (FR-019) e excluindo quem solicitou o ensaio (a líder). No relatório, a soma de confirmados, recusados e não respondidos MUST ser igual ao total de elegíveis.
 - **FR-019**: Todo ensaio MUST ter um tipo: **vocal** (convoca integrantes com instrumento vocal), **instrumental** (convoca os demais integrantes, exceto projeção) ou **geral** (convoca todos, exceto projeção). O pedido de confirmação (FR-003) MUST ir só aos convocados do tipo, e o quórum (FR-011/FR-012) MUST ser calculado só sobre eles.
@@ -139,7 +144,7 @@ lz'
 
 - **SC-001**: 100% dos pedidos válidos de ensaio feitos pela líder resultam no envio do pedido de confirmação a todos os integrantes.
 - **SC-002**: Todo integrante que responde "sim" ou "não" recebe uma mensagem de confirmação da sua resposta.
-- **SC-003**: A líder recebe o relatório final de toda votação encerrada, seja por todos terem respondido, seja pelo prazo de 12 horas esgotado.
+- **SC-003**: A líder recebe o relatório final de toda votação encerrada, seja por todos terem respondido, seja pelo prazo de 24 horas esgotado.
 - **SC-004**: 100% dos integrantes que não responderam até 1 hora antes do prazo recebem um lembrete antes do encerramento da votação.
 - **SC-005**: Em votações com confirmação abaixo de 50%, a líder sempre recebe a pergunta explícita sobre manter ou não o ensaio, sem exceção.
 - **SC-006**: Toda remarcação de ensaio feita pela líder resulta em aviso claro de remarcação para 100% dos integrantes e no início de uma nova rodada de votação.
@@ -149,7 +154,7 @@ lz'
 - A lista de "todos os integrantes" corresponde ao conjunto de membros da banda já cadastrados/reconhecidos pelo bot, filtrado pelo tipo do ensaio (FR-019); a líder não precisa especificar destinatários manualmente a cada ensaio.
 - Existe um único admin (a líder) por enquanto; multi-admin está fora do escopo desta especificação.
 - A líder não é contabilizada como uma das votantes no cálculo da porcentagem de "sim" — ela recebe o relatório e decide, mas não vota "sim/não" para seu próprio pedido.
-- O sistema suporta múltiplos ensaios com votações independentes ocorrendo em paralelo, cada um com seu próprio prazo de 12 horas e relatório.
+- O sistema suporta múltiplos ensaios com votações independentes ocorrendo em paralelo, cada um com seu próprio prazo de 24 horas e relatório.
 - Quando a confirmação fica abaixo de 50% e a líder decide seguir com o ensaio mesmo assim (ou cancelar), essa decisão é comunicada aos integrantes, mas o desenho detalhado dessa notificação de decisão final fica a cargo do planejamento técnico (`/speckit-plan`), não desta especificação.
 - "Remarcar" sempre reinicia a votação do zero (todos voltam a pendente); não existe modo de remarcação que preserve votos antigos.
 - Cancelamento explícito de um ensaio (sem remarcação para nova data) está fora do escopo desta especificação — o fluxo descrito cobre apenas criação, votação, quórum e remarcação.
