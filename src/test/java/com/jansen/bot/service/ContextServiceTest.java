@@ -33,7 +33,7 @@ class ContextServiceTest {
     @Mock private RehearsalRepositoryPort ensaios;
 
     private BandContext contexto() {
-        ContextService service = new ContextService(repository, properties, new ObjectMapper(), ensaios);
+        ContextService service = new ContextService(repository, properties, new ObjectMapper(), ensaios, () -> AGORA);
         return service.buildContext("5511999991111");
     }
 
@@ -49,6 +49,12 @@ class ContextServiceTest {
         assertTrue(resumo.contains("25/10/2026 19:00"), resumo);
         assertTrue(resumo.contains("Estúdio X"), resumo);
         assertTrue(resumo.contains("AGENDADO"), "o prompt só aciona CONFIRMAR_PRESENCA com ensaio AGENDADO: " + resumo);
+    }
+
+    @Test
+    @DisplayName("A IA recebe a data e hora atuais no fuso do Brasil, para resolver o ano e datas relativas")
+    void contexto_trazDataHoraAtualNoFusoDoBrasil() {
+        assertEquals("10/10/2026 07:00", contexto().dataHoraAtual());
     }
 
     @Test
