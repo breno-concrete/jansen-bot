@@ -4,7 +4,7 @@
 
 **Created**: 2026-09-04
 
-**Status**: Draft
+**Status**: Concluída em 2026-11-18 (validação em `tasks.md`, seção "Fechamento"; T056 transferida para a spec do P-037)
 
 **Input**: User description: "Quero uma feature que o usuário (Lídera da banda) pssa mandar um mesnagem ao bot pedindo para marcar um ensaio em determinada hora e data. O bot pega essa infos e manda para todos os integrantes, os integrantes (usuarios também) devem responder com sim ou não e o bot avisa qunado todos responderem e marca a porcentagem. quando apenas menos de 50% dos usuários marcaram que sim (isso após todos marcarem) o sistema deve perguntar ao líder se ele irá fazer o ensaio. Quando todo marcarem, o relatorio é mandado pro Líder e ele decide a confrimação do ensaio. Dado que o líder queria remarcar o ensaio, quando a votação stá acontecedno ou se encerrou, então o sistema deve fazer uma nova votação e deixar claro que o ensaio está sendo remarcado. Dado que nem todos repsonderam depois de 12horas, quando a votação se encerrar(em 12horas), então o sistema deve notificar o usuario que não repsondeu uma hora anntes relembrando e, caso ele nainda não repsonda, devolver o relatório atualizado pro líder com ele estando como se tivese repsndido NÂO porém com uma tag não respondeu. Só lide rpode criar ensaios. Criterios de aceite: o relatório chegou ao lider ao final da votação. O usuário recebem a emsnagem de confirmação quando repsondem sim ou não. o lider pode remarcar o ensaio a qualquer momento a partir do dia que foi criado um ensaio"
 
