@@ -1,0 +1,5 @@
+# Scripts de shell precisam de LF: com CRLF o bash falha ("$'\r': command not found").
+*.sh   text eol=lf
+mvnw   text eol=lf
+# Scripts do Windows ficam em CRLF.
+*.cmd  text eol=crlf
