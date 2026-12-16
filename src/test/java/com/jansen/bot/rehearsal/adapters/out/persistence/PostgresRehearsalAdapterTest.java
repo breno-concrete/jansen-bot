@@ -24,11 +24,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Teste de integração do adapter de persistência (T013; contracts/rehearsal-ports.md), contra
- * um Postgres real em container, rodando a migration Flyway. Exige Docker em execução.
+ * um Postgres real em container, rodando a migration Flyway. Exige Docker em execução: sem
+ * Docker o teste é pulado (não falha), para o hook de testes funcionar localmente; no CI ele roda.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Testcontainers
+@Testcontainers(disabledWithoutDocker = true)
 @Import(PostgresRehearsalAdapter.class)
 class PostgresRehearsalAdapterTest {
 

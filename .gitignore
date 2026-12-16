@@ -33,3 +33,5 @@ qrcode*.png
 
 # Configuração local do Claude Code (permissões desta máquina)
 .claude/settings.local.json
+# Trava de testes da fase de implementação (ver CLAUDE.md)
+.claude/.lock-tests
