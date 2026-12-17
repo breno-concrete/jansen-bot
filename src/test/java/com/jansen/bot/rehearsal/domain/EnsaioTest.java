@@ -1,15 +1,15 @@
 package com.jansen.bot.rehearsal.domain;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
 
+import com.jansen.bot.exception.DataHoraInvalidaException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 
 class EnsaioTest {
 
@@ -28,9 +28,17 @@ class EnsaioTest {
     @Test
     @DisplayName("FR-019: o tipo do ensaio reconstituído (ex.: lido da persistência) é preservado")
     void reconstituir_preservaOTipo() {
-        Ensaio ensaio = Ensaio.reconstituir("id-1", TipoEnsaio.VOCAL, "2026-09-25 19:00", "Estúdio X",
-                CRIADO_EM, CRIADO_EM.plus(Duration.ofHours(24)), Ensaio.Status.VOTACAO_ABERTA,
-                Ensaio.DecisaoFinal.PENDENTE, List.of(), List.of());
+        Ensaio ensaio = Ensaio.reconstituir(
+                "id-1",
+                TipoEnsaio.VOCAL,
+                "2026-09-25 19:00",
+                "Estúdio X",
+                CRIADO_EM,
+                CRIADO_EM.plus(Duration.ofHours(24)),
+                Ensaio.Status.VOTACAO_ABERTA,
+                Ensaio.DecisaoFinal.PENDENTE,
+                List.of(),
+                List.of());
 
         assertEquals(TipoEnsaio.VOCAL, ensaio.tipo());
     }
@@ -38,18 +46,27 @@ class EnsaioTest {
     @Test
     @DisplayName("FR-019: o tipo é obrigatório, criar e reconstituir rejeitam tipo nulo")
     void tipoNulo_ehRejeitado() {
-        assertThrows(NullPointerException.class,
-                () -> Ensaio.criar(null, "2026-09-25 19:00", "Estúdio X", CRIADO_EM));
-        assertThrows(NullPointerException.class,
-                () -> Ensaio.reconstituir("id-1", null, "2026-09-25 19:00", "Estúdio X", CRIADO_EM,
-                        CRIADO_EM.plus(Duration.ofHours(24)), Ensaio.Status.VOTACAO_ABERTA,
-                        Ensaio.DecisaoFinal.PENDENTE, List.of(), List.of()));
+        assertThrows(NullPointerException.class, () -> Ensaio.criar(null, "2026-09-25 19:00", "Estúdio X", CRIADO_EM));
+        assertThrows(
+                NullPointerException.class,
+                () -> Ensaio.reconstituir(
+                        "id-1",
+                        null,
+                        "2026-09-25 19:00",
+                        "Estúdio X",
+                        CRIADO_EM,
+                        CRIADO_EM.plus(Duration.ofHours(24)),
+                        Ensaio.Status.VOTACAO_ABERTA,
+                        Ensaio.DecisaoFinal.PENDENTE,
+                        List.of(),
+                        List.of()));
     }
 
     @Test
     @DisplayName("FR-019: TipoEnsaio tem exatamente VOCAL, INSTRUMENTAL e GERAL")
     void tipoEnsaio_valores() {
-        assertEquals(List.of("VOCAL", "INSTRUMENTAL", "GERAL"),
+        assertEquals(
+                List.of("VOCAL", "INSTRUMENTAL", "GERAL"),
                 java.util.Arrays.stream(TipoEnsaio.values()).map(Enum::name).toList());
     }
 
@@ -132,12 +149,11 @@ class EnsaioTest {
         assertEquals(2, ensaio.votos().size());
     }
 
-
     private Ensaio carregarDoBanco(String id) {
         Instant agora = Instant.parse("2026-10-20T19:00:00Z");
         return Ensaio.reconstituir(
                 id,
-                TipoEnsaio.values()[0],   // qualquer tipo serve aqui
+                TipoEnsaio.values()[0], // qualquer tipo serve aqui
                 "terça 19h",
                 "Estúdio",
                 agora,
@@ -145,10 +161,8 @@ class EnsaioTest {
                 Ensaio.Status.VOTACAO_ABERTA,
                 Ensaio.DecisaoFinal.PENDENTE,
                 List.of(),
-                List.of()
-        );
+                List.of());
     }
-
 
     @Test
     void doisObjetosComMesmoIdSaoIguais() {
@@ -294,7 +308,8 @@ class EnsaioTest {
         votar(ensaio, Voto.Escolha.SIM, "a");
 
         assertEquals(List.of("b"), ensaio.registrarLembrete(Set.of("a", "b"), VINTE_E_TRES_HORAS));
-        assertEquals(List.of(), ensaio.registrarLembrete(Set.of("a", "b"), VINTE_E_TRES_HORAS.plus(Duration.ofMinutes(5))));
+        assertEquals(
+                List.of(), ensaio.registrarLembrete(Set.of("a", "b"), VINTE_E_TRES_HORAS.plus(Duration.ofMinutes(5))));
     }
 
     @Test
@@ -309,9 +324,18 @@ class EnsaioTest {
     @Test
     @DisplayName("FR-008: lembrete já enviado continua valendo depois de reiniciar o bot")
     void lembrete_jaEnviado_sobreviveAReconstituir() {
-        Ensaio ensaio = Ensaio.reconstituir("id-1", TipoEnsaio.GERAL, "2026-09-25 19:00", "Estúdio X",
-                CRIADO_EM, VINTE_E_QUATRO_HORAS, Ensaio.Status.VOTACAO_ABERTA, Ensaio.DecisaoFinal.PENDENTE,
-                List.of(), List.of(), VINTE_E_TRES_HORAS);
+        Ensaio ensaio = Ensaio.reconstituir(
+                "id-1",
+                TipoEnsaio.GERAL,
+                "2026-09-25 19:00",
+                "Estúdio X",
+                CRIADO_EM,
+                VINTE_E_QUATRO_HORAS,
+                Ensaio.Status.VOTACAO_ABERTA,
+                Ensaio.DecisaoFinal.PENDENTE,
+                List.of(),
+                List.of(),
+                VINTE_E_TRES_HORAS);
 
         assertEquals(List.of(), ensaio.registrarLembrete(Set.of("a"), VINTE_E_TRES_HORAS.plus(Duration.ofMinutes(5))));
         assertEquals(VINTE_E_TRES_HORAS, ensaio.lembreteEnviadoEm());
@@ -424,7 +448,148 @@ class EnsaioTest {
         ensaio.remarcar("08/11/2026 19:00", VINTE_E_TRES_HORAS.plusSeconds(60));
 
         assertNull(ensaio.lembreteEnviadoEm());
-        assertEquals(List.of("a"), ensaio.registrarLembrete(Set.of("a"),
-                VINTE_E_TRES_HORAS.plusSeconds(60).plus(Duration.ofHours(23))));
+        assertEquals(
+                List.of("a"),
+                ensaio.registrarLembrete(
+                        Set.of("a"), VINTE_E_TRES_HORAS.plusSeconds(60).plus(Duration.ofHours(23))));
+    }
+
+    // ---- T004: inicioEm, lembretes 24h/2h, presenças ----
+
+    private static final Instant INICIO_20_12 = java.time.ZonedDateTime.of(
+                    2026, 12, 20, 19, 0, 0, 0, java.time.ZoneId.of("America/Sao_Paulo"))
+            .toInstant();
+
+    private static Ensaio.Reconstituicao reconstituicaoBase(String dataHora) {
+        return Ensaio.reconstituicao(
+                "id-1",
+                TipoEnsaio.GERAL,
+                dataHora,
+                "Estúdio X",
+                CRIADO_EM,
+                CRIADO_EM.plus(Duration.ofHours(24)),
+                Ensaio.Status.VOTACAO_ABERTA,
+                Ensaio.DecisaoFinal.PENDENTE);
+    }
+
+    @Test
+    @DisplayName("T004: criar calcula inicioEm a partir da dataHora, no fuso de São Paulo")
+    void criar_preencheInicioEm() {
+        Ensaio ensaio = Ensaio.criar(TipoEnsaio.GERAL, "20/12/2026 19:00", "Estúdio X", CRIADO_EM);
+
+        assertEquals(INICIO_20_12, ensaio.inicioEm());
+        assertNull(ensaio.encerradoEm());
+        assertNull(ensaio.lembrete24hEnviadoEm());
+        assertNull(ensaio.lembrete2hEnviadoEm());
+        assertTrue(ensaio.presencas().isEmpty());
+    }
+
+    @Test
+    @DisplayName("T004: criar com data que não dá para entender lança DataHoraInvalidaException")
+    void criar_dataInvalida_lancaExcecao() {
+        assertThrows(
+                DataHoraInvalidaException.class,
+                () -> Ensaio.criar(TipoEnsaio.GERAL, "amanhã", "Estúdio X", CRIADO_EM));
+    }
+
+    @Test
+    @DisplayName("T004: remarcar recalcula inicioEm")
+    void remarcar_recalculaInicioEm() {
+        Ensaio ensaio = Ensaio.criar(TipoEnsaio.GERAL, "2026-12-20 19:00", "Estúdio X", CRIADO_EM);
+
+        ensaio.remarcar("21/12/2026 20:30", REMARCADO_EM);
+
+        assertEquals(
+                java.time.ZonedDateTime.of(2026, 12, 21, 20, 30, 0, 0, java.time.ZoneId.of("America/Sao_Paulo"))
+                        .toInstant(),
+                ensaio.inicioEm());
+    }
+
+    @Test
+    @DisplayName("T004: remarcar zera os lembretes de 24h e de 2h")
+    void remarcar_zeraLembretes24hE2h() {
+        Ensaio ensaio = reconstituicaoBase("20/12/2026 19:00")
+                .inicioEm(INICIO_20_12)
+                .lembrete24hEnviadoEm(INICIO_20_12.minus(Duration.ofHours(24)))
+                .lembrete2hEnviadoEm(INICIO_20_12.minus(Duration.ofHours(2)))
+                .build();
+
+        ensaio.remarcar("21/12/2026 20:30", REMARCADO_EM);
+
+        assertNull(ensaio.lembrete24hEnviadoEm());
+        assertNull(ensaio.lembrete2hEnviadoEm());
+    }
+
+    @Test
+    @DisplayName("T004: remarcar com data inválida lança exceção e deixa o ensaio como estava")
+    void remarcar_dataInvalida_naoAlteraOEnsaio() {
+        Ensaio ensaio = Ensaio.criar(TipoEnsaio.GERAL, "20/12/2026 19:00", "Estúdio X", CRIADO_EM);
+        votar(ensaio, Voto.Escolha.SIM, "a");
+
+        assertThrows(DataHoraInvalidaException.class, () -> ensaio.remarcar("amanhã", REMARCADO_EM));
+
+        assertEquals("20/12/2026 19:00", ensaio.dataHora());
+        assertEquals(INICIO_20_12, ensaio.inicioEm());
+        assertEquals(Ensaio.Status.VOTACAO_ABERTA, ensaio.status());
+        assertEquals(1, ensaio.votos().size());
+        assertEquals(CRIADO_EM.plus(Duration.ofHours(24)), ensaio.prazoVotacaoEm());
+        assertTrue(ensaio.historicoRemarcacoes().isEmpty());
+    }
+
+    @Test
+    @DisplayName("T004: reconstituicao sem inicioEm (linha antiga) não valida a data e deixa inicioEm nulo")
+    void reconstituicao_semInicioEm_naoValida() {
+        Ensaio ensaio = reconstituicaoBase("terça 19h").build();
+
+        assertEquals("terça 19h", ensaio.dataHora());
+        assertNull(ensaio.inicioEm());
+        assertNull(ensaio.encerradoEm());
+        assertNull(ensaio.lembrete24hEnviadoEm());
+        assertNull(ensaio.lembrete2hEnviadoEm());
+        assertTrue(ensaio.presencas().isEmpty());
+    }
+
+    @Test
+    @DisplayName("T004: reconstituicao devolve nos getters tudo o que foi informado")
+    void reconstituicao_preservaOsCamposInformados() {
+        Instant encerrado = INICIO_20_12.plus(Duration.ofHours(2));
+        Instant lembrete24 = INICIO_20_12.minus(Duration.ofHours(24));
+        Instant lembrete2 = INICIO_20_12.minus(Duration.ofHours(2));
+        Instant lembreteVotacao = CRIADO_EM.plus(Duration.ofHours(23));
+        Voto voto = new Voto("a", "id-1", Voto.Escolha.SIM, CRIADO_EM);
+        Presenca presenca = new Presenca("a", INICIO_20_12.plusSeconds(60));
+        Ensaio.Remarcacao remarcacao = new Ensaio.Remarcacao("20/12/2026 19:00", CRIADO_EM);
+
+        Ensaio ensaio = Ensaio.reconstituicao(
+                        "id-1",
+                        TipoEnsaio.VOCAL,
+                        "20/12/2026 19:00",
+                        "Estúdio X",
+                        CRIADO_EM,
+                        CRIADO_EM.plus(Duration.ofHours(24)),
+                        Ensaio.Status.ENCERRADA,
+                        Ensaio.DecisaoFinal.REALIZADO)
+                .historicoRemarcacoes(List.of(remarcacao))
+                .votos(List.of(voto))
+                .lembreteEnviadoEm(lembreteVotacao)
+                .inicioEm(INICIO_20_12)
+                .encerradoEm(encerrado)
+                .lembrete24hEnviadoEm(lembrete24)
+                .lembrete2hEnviadoEm(lembrete2)
+                .presencas(List.of(presenca))
+                .build();
+
+        assertEquals("id-1", ensaio.id());
+        assertEquals(TipoEnsaio.VOCAL, ensaio.tipo());
+        assertEquals(Ensaio.Status.ENCERRADA, ensaio.status());
+        assertEquals(Ensaio.DecisaoFinal.REALIZADO, ensaio.decisaoFinal());
+        assertEquals(List.of(remarcacao), ensaio.historicoRemarcacoes());
+        assertEquals(List.of(voto), ensaio.votos());
+        assertEquals(lembreteVotacao, ensaio.lembreteEnviadoEm());
+        assertEquals(INICIO_20_12, ensaio.inicioEm());
+        assertEquals(encerrado, ensaio.encerradoEm());
+        assertEquals(lembrete24, ensaio.lembrete24hEnviadoEm());
+        assertEquals(lembrete2, ensaio.lembrete2hEnviadoEm());
+        assertEquals(List.of(presenca), ensaio.presencas());
     }
 }

@@ -8,16 +8,21 @@ description: "Task list for spec-002 (ciclo do ensaio)"
 **Input**: `specs/002-ciclo-ensaio/` (spec.md, plan.md, research.md, data-model.md,
 contracts/rehearsal-lifecycle-ports.md, quickstart.md)
 
-**Tests**: incluídos. Fluxo do `CLAUDE.md`, aplicado **por fase**:
+**Tests**: incluídos. Fluxo do `CLAUDE.md`, aplicado **por fase**, com o ajuste decidido pelo
+Breno em 2026-12-17 (**ele revisa só os PRs**, não cada fase):
 
-1. Escrever os testes da fase a partir dos cenários de aceite.
-2. **Portão** (task "Gate"): o Breno revisa os testes, eles são commitados e cria-se
-   `.claude/.lock-tests` (a partir daí `src/test` fica travado).
-3. Implementar até os testes passarem.
-4. Remover `.claude/.lock-tests`, `./mvnw spotless:apply`, `./mvnw test` verde (Checkpoint).
+1. Agente (Sonnet) escreve os testes da fase a partir dos cenários de aceite.
+2. **Gate**: o Claude (Opus) revisa os testes contra a spec, commita `test(002): ...` (vermelho
+   de propósito: TDD) e cria `.claude/.lock-tests` (a partir daí `src/test` fica travado).
+   Commitar antes de implementar também evita o bloqueio do hook `verify-on-stop.sh`.
+3. Agente implementa até os testes passarem; o Claude revisa.
+4. Remover `.claude/.lock-tests`, `./mvnw spotless:apply`, `./mvnw test` verde, commit (Checkpoint).
 
-**Textos de mensagem**: toda mensagem nova é proposta no teste da fase e aprovada pelo Breno no
-Gate (como na spec-001), sem emojis.
+O Breno revisa no PR: um PR para Foundational + US1 (MVP) e os seguintes por entrega
+(ver "Entrega incremental").
+
+**Textos de mensagem**: toda mensagem nova segue o tom da spec-001 (sem emojis) e aparece na
+descrição do PR para o Breno aprovar ali.
 
 **Organização**: por User Story. Ordem: as P1 (US1, US2, US4), depois US5 (depende da US4),
 US3, US6 e US7.
@@ -34,8 +39,9 @@ Caminhos abreviados: `main/` = `src/main/java/com/jansen/bot/`,
 
 ## Phase 1: Setup
 
-- [ ] T001 Rodar `./mvnw test` e `./mvnw verify` no `develop` e anotar o resultado nesta task (baseline). Se algo já estiver vermelho, parar e avisar o Breno.
-- [ ] T002 Criar a branch `feat/002-ciclo-ensaio` a partir do `develop` (só com o ok do Breno).
+- [x] T001 Rodar `./mvnw test` e `./mvnw verify` no `develop` e anotar o resultado nesta task (baseline). Se algo já estiver vermelho, parar e avisar o Breno.
+      _2026-12-17: `test` e `verify` BUILD SUCCESS, 174 testes, 0 falhas, 10 pulados (Testcontainers: Docker estava desligado)._
+- [x] T002 Criar a branch `feat/002-ciclo-ensaio` a partir do `develop` (só com o ok do Breno). _Criada em 2026-12-17 com o commit dos docs._
 
 **Checkpoint**: baseline verde registrada.
 

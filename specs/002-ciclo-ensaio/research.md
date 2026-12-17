@@ -9,10 +9,11 @@ polling, quórum em aritmética inteira).
 - **Decision**: o `Ensaio` ganha `inicioEm` (`Instant`, `@Nullable`), calculado de `dataHora`
   ao criar e ao remarcar. `dataHora` (texto) continua existindo para exibição. Um value object
   `DataHoraDoEnsaio` lê o formato `dd/MM/yyyy HH:mm` (o que o `system-prompt.txt` manda a IA
-  preencher em `opcoes_datas`) no fuso `America/Sao_Paulo`. Data fora desse formato:
+  preencher em `opcoes_datas`) e também `yyyy-MM-dd HH:mm` (usado nos testes de domínio da
+  spec-001 e no `DateUtils` legado), no fuso `America/Sao_Paulo`. Data fora desse formato:
   `criarEnsaio`/`remarcar` recusam e o bot pede de novo (FR-002 da spec-001, fecha a parte
   "data preenchida mas inválida" da P-025). A V5 preenche `inicio_em` dos ensaios que já existem
-  quando o texto casa com o formato; os que não casam ficam nulos e ficam fora de lembrete,
+  quando o texto casa com um dos dois formatos; os que não casam ficam nulos e ficam fora de lembrete,
   janela e encerramento automático (log de aviso).
 - **Rationale**: lembrete 24h/2h, janela de 30 min e encerramento +3h são contas de tempo.
   Fazer parse do texto em cada scheduler (como o legado `RehearsalCloserScheduler` faz, com
