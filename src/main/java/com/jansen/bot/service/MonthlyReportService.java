@@ -11,7 +11,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -95,23 +94,11 @@ public class MonthlyReportService {
             return sb.toString();
         }
 
-        List<Member> members = repository.findAllMembers().stream()
-                .filter(Member::ativo)
-                .collect(Collectors.toList());
-
-        List<PresenceScore> scores = new ArrayList<>();
-        for (Member member : members) {
-            long present = rehearsals.stream()
-                    .filter(r -> repository.hasArrivalForRehearsal(member.telefone(), r.id()))
-                    .count();
-            scores.add(new PresenceScore(member.nome(), (int) present, totalRehearsals));
-        }
-
-        scores.sort(Comparator.comparingInt(PresenceScore::present).reversed());
+        List<PresenceScore> scores = calcularPresencas(rehearsals);
 
         for (PresenceScore score : scores) {
             double pct = (double) score.present / score.total * 100;
-            String emoji = pct >= 70 ? "✅" : (pct >= 50 ? "⚠️" : "❌");
+            String emoji = pct >= 70 ? "✅" : pct >= 50 ? "⚠️" : "❌";
             sb.append(emoji).append(" ").append(score.name())
                     .append(" — ").append(score.present).append("/").append(score.total)
                     .append("\n");
@@ -121,16 +108,9 @@ public class MonthlyReportService {
     }
 
     /**
-     * Pódio de presença do mês (top 3).
+     * Presença de cada membro ativo nos ensaios informados, do mais presente ao menos presente.
      */
-    public String buildPresencePodium(int mes, int ano) {
-        List<Rehearsal> rehearsals = repository.findCompletedRehearsalsInMonth(mes, ano);
-        String monthName = DateUtils.capitalize(DateUtils.formatMonthName(mes, ano));
-
-        if (rehearsals.isEmpty()) {
-            return "🏆 Sem ensaios realizados em " + monthName;
-        }
-
+    private List<PresenceScore> calcularPresencas(List<Rehearsal> rehearsals) {
         List<Member> members = repository.findAllMembers().stream()
                 .filter(Member::ativo)
                 .collect(Collectors.toList());
@@ -144,6 +124,21 @@ public class MonthlyReportService {
         }
 
         scores.sort(Comparator.comparingInt(PresenceScore::present).reversed());
+        return scores;
+    }
+
+    /**
+     * Pódio de presença do mês (top 3).
+     */
+    public String buildPresencePodium(int mes, int ano) {
+        List<Rehearsal> rehearsals = repository.findCompletedRehearsalsInMonth(mes, ano);
+        String monthName = DateUtils.capitalize(DateUtils.formatMonthName(mes, ano));
+
+        if (rehearsals.isEmpty()) {
+            return "🏆 Sem ensaios realizados em " + monthName;
+        }
+
+        List<PresenceScore> scores = calcularPresencas(rehearsals);
 
         StringBuilder sb = new StringBuilder("🏆 *Presença do mês — " + monthName + "*\n\n");
         String[] medals = {"🥇", "🥈", "🥉"};

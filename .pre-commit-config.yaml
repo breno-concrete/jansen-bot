@@ -1,0 +1,12 @@
+# Hooks de git rodados antes de cada commit (inclusive os commits feitos pelo Claude Code).
+# Instalação (uma vez por clone): python -m pre_commit install
+# Requer o gitleaks instalado no PATH (winget install Gitleaks.Gitleaks).
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      # "-system" usa o gitleaks já instalado, em vez de compilar com Go.
+      # pass_filenames: false é obrigatório: na v8.30.1 o hook "-system" não define isso, o
+      # gitleaks recebe o nome do arquivo como repositório, falha e responde "no leaks found".
+      - id: gitleaks-system
+        pass_filenames: false

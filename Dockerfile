@@ -17,6 +17,10 @@ RUN ["mvn", "package", "-DskipTests"]
 FROM eclipse-temurin:21-jre-alpine
 # Inicia outro estágio
 
+RUN apk upgrade --no-cache
+# Aplica as correções de segurança do Alpine (OpenSSL, SQLite, BusyBox...) que saem antes de a
+# imagem base ser republicada. Sem isso o Trivy do CI acusa CVEs HIGH com correção disponível.
+
 WORKDIR /app
 # Cria pasta default /app e define como pasta de trabalho do estágio, cria-se outro porque é um disco separado do outro
 # estágio

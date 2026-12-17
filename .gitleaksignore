@@ -1,0 +1,5 @@
+# Falsos positivos revisados: exemplos de curl na documentação com chave fictícia ("sua-..."/"SUA_...").
+b32284c1fa827dc29ef454d7302853bea23086a0:docs/DEPLOY-HETZNER.md:curl-auth-header:134
+93893bbea0cfbaa88cd94b764c98da2b19ddc44d:docs/CONFIGURACAO.md:curl-auth-header:74
+93893bbea0cfbaa88cd94b764c98da2b19ddc44d:docs/CONFIGURACAO.md:curl-auth-header:83
+93893bbea0cfbaa88cd94b764c98da2b19ddc44d:docs/CONFIGURACAO.md:curl-auth-header:94

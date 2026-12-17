@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Exclusões do SpotBugs. Cada uma tem motivo: ruído conhecido, não bug real neste projeto. -->
+<FindBugsFilter>
+    <!-- Injeção de dependência do Spring e records/Lombok guardam referências mutáveis por design. -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+    </Match>
+    <!-- Mensagens de WhatsApp precisam de "\n": trocar por "%n" geraria "\r\n" num servidor Windows. -->
+    <Match>
+        <Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/>
+    </Match>
+    <!-- O caminho das credenciais vem da configuração do servidor (@Value), não de entrada de usuário. -->
+    <Match>
+        <Class name="com.jansen.bot.config.GoogleSheetsConfig"/>
+        <Bug pattern="PATH_TRAVERSAL_IN"/>
+    </Match>
+    <!-- Só é risco em classes que alguém estende; os beans do Spring não são estendidos. -->
+    <Match>
+        <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    </Match>
+</FindBugsFilter>

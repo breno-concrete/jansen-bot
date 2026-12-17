@@ -6,7 +6,6 @@ import com.jansen.bot.model.Member;
 import com.jansen.bot.model.Rehearsal;
 import com.jansen.bot.repository.GoogleSheetsRepository;
 import com.jansen.bot.util.DateUtils;
-import com.jansen.bot.util.PhoneUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
