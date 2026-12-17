@@ -5,10 +5,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jansen.bot.config.AppProperties;
 import com.jansen.bot.model.*;
 import com.jansen.bot.rehearsal.domain.Ensaio;
+import com.jansen.bot.rehearsal.ports.ClockPort;
 import com.jansen.bot.rehearsal.ports.RehearsalRepositoryPort;
 import com.jansen.bot.repository.GoogleSheetsRepository;
 import org.springframework.stereotype.Service;
 
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -20,17 +23,22 @@ import java.util.stream.Stream;
 @Service
 public class ContextService {
 
+    private static final DateTimeFormatter DATA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+            .withZone(ZoneId.of("America/Sao_Paulo"));
+
     private final GoogleSheetsRepository repository;
     private final AppProperties properties;
     private final ObjectMapper objectMapper;
     private final RehearsalRepositoryPort ensaios;
+    private final ClockPort relogio;
 
     public ContextService(GoogleSheetsRepository repository, AppProperties properties, ObjectMapper objectMapper,
-                          RehearsalRepositoryPort ensaios) {
+                          RehearsalRepositoryPort ensaios, ClockPort relogio) {
         this.repository = repository;
         this.properties = properties;
         this.objectMapper = objectMapper;
         this.ensaios = ensaios;
+        this.relogio = relogio;
     }
 
     public BandContext buildContext(String memberPhone) {
@@ -61,6 +69,7 @@ public class ContextService {
         int totalRealizados = (int) repository.countRehearsalsByStatus("REALIZADO");
 
         return new BandContext(
+                DATA_HORA.format(relogio.agora()),
                 properties.getBandaNome(),
                 membros,
                 ensaios,

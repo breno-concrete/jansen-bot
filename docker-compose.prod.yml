@@ -1,0 +1,86 @@
+# Compose de produção (VPS Hetzner CX23, 4 GB). Guia: docs/DEPLOY-HETZNER.md
+# Diferenças em relação ao docker-compose.yml:
+#   - 1 Postgres só, com 2 bancos (bot + evolution)
+#   - sem Redis (Evolution usa cache local)
+#   - memória do Java e do Node limitada (sobra RAM para o sistema)
+#   - nenhuma porta aberta para a internet (só 127.0.0.1, acesso via túnel SSH).
+#     Importante: o Docker ignora o firewall do Linux (ufw), por isso o bind em 127.0.0.1.
+#   - a imagem do bot é gerada no PC e enviada pronta (VPS não precisa de Maven)
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  jansen-bot:
+    image: jansen-bot:latest
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./credentials:/app/credentials:ro
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xmx512m -XX:MaxMetaspaceSize=192m"
+      BOT_DB_URL: ${BOT_DB_URL}
+      BOT_DB_USER: ${BOT_DB_USER}
+      BOT_DB_PASSWORD: ${BOT_DB_PASSWORD}
+      EVOLUTION_API_KEY: ${EVOLUTION_API_KEY}
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      GEMINI_MODEL: ${GEMINI_MODEL}
+      GOOGLE_SHEETS_ID: ${GOOGLE_SHEETS_ID}
+      BANDA_ADMIN_PHONES: ${BANDA_ADMIN_PHONES}
+      BANDA_NOME: ${BANDA_NOME}
+    depends_on:
+      postgres-bot:
+        condition: service_healthy
+
+  # Mesmo nome de serviço do compose original, para o BOT_DB_URL do .env continuar valendo.
+  postgres-bot:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *logging
+    command: postgres -c shared_buffers=128MB -c max_connections=50
+    environment:
+      POSTGRES_USER: ${BOT_DB_USER}
+      POSTGRES_PASSWORD: ${BOT_DB_PASSWORD}
+      POSTGRES_DB: ${BOT_DB_DB}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${BOT_DB_USER}", "-d", "${BOT_DB_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      # Cria o banco "evolution" na primeira vez que o volume é iniciado
+      - ./deploy/prod/init-db.sql:/docker-entrypoint-initdb.d/01-init-db.sql:ro
+
+  evolution-api:
+    image: evoapicloud/evolution-api:v2.3.7
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - "127.0.0.1:8081:8080"
+    environment:
+      SERVER_URL: http://localhost:8081
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY}
+      NODE_OPTIONS: "--max-old-space-size=768"
+      DATABASE_ENABLED: "true"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://${BOT_DB_USER}:${BOT_DB_PASSWORD}@postgres-bot:5432/evolution
+      DATABASE_SAVE_DATA_INSTANCE: "true"
+      DATABASE_SAVE_DATA_NEW_MESSAGE: "false"
+      CACHE_REDIS_ENABLED: "false"
+      CACHE_LOCAL_ENABLED: "true"
+      WEBHOOK_GLOBAL_ENABLED: "false"
+    volumes:
+      - evolution-instances:/evolution/instances
+    depends_on:
+      postgres-bot:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  evolution-instances:

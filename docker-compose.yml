@@ -2,14 +2,18 @@ services:
   jansen-bot:
     build: .
     image: jansen-bot:latest
+    restart: unless-stopped
     ports:
       - "8080:8080"
+    volumes:
+      - ./credentials:/app/credentials:ro
     environment:
       BOT_DB_URL: ${BOT_DB_URL}
       BOT_DB_USER: ${BOT_DB_USER}
       BOT_DB_PASSWORD: ${BOT_DB_PASSWORD}
       EVOLUTION_API_KEY: ${EVOLUTION_API_KEY}
       GEMINI_API_KEY: ${GEMINI_API_KEY}
+      GEMINI_MODEL: ${GEMINI_MODEL}
       GOOGLE_SHEETS_ID: ${GOOGLE_SHEETS_ID}
       BANDA_ADMIN_PHONES: ${BANDA_ADMIN_PHONES}
       BANDA_NOME: ${BANDA_NOME}
@@ -20,6 +24,7 @@ services:
 
   postgres-bot:
     image: postgres:16-alpine
+    restart: unless-stopped
     ports:
       - "5432:5432"
     environment:
@@ -36,6 +41,7 @@ services:
       - postgres-bot-data:/var/lib/postgresql/data
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
     command: redis-server --requirepass redispassword
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "redispassword", "ping"]
@@ -45,6 +51,7 @@ services:
 
   evolution-postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${EVOLUTION_DB_USER}
       POSTGRES_PASSWORD: ${EVOLUTION_DB_PASSWORD}
@@ -59,6 +66,7 @@ services:
 
   evolution-api:
     image: evoapicloud/evolution-api:v2.3.7
+    restart: unless-stopped
     ports:
       - "8081:8080"
     environment:

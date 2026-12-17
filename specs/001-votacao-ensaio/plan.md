@@ -8,7 +8,7 @@
 
 Substituir a confirmação simples de presença do `RehearsalService` legado por um fluxo de
 votação com quórum: a líder cria um ensaio, os integrantes votam sim/não, a votação se
-encerra quando todos responderem ou após 12h, um relatório vai para a líder (com pergunta
+encerra quando todos responderem ou após 24h, um relatório vai para a líder (com pergunta
 extra se o "sim" ficar abaixo de 50%), e a líder pode remarcar a qualquer momento reiniciando
 a votação. A abordagem técnica é migrar a lógica de negócio para o esqueleto hexagonal já
 existente em `rehearsal/{domain,ports,application,adapters}` usando o padrão **Strangler Fig**
@@ -37,7 +37,7 @@ legado durante toda a migração; novas classes de domínio ganham testes de uni
 **Project Type**: Single project — monólito modular (sem frontend/mobile separado)
 
 **Performance Goals**: N/A — banda de 8 pessoas, sem requisito de throughput. O único
-requisito de tempo é o prazo de votação de 12h e o lembrete 1h antes, que dependem de um
+requisito de tempo é o prazo de votação de 24h e o lembrete 1h antes, que dependem de um
 scheduler rodando em intervalos curtos (ver Decisão D5), não de performance de request.
 
 **Constraints**:
@@ -99,7 +99,7 @@ src/main/java/com/jansen/bot/rehearsal/
 ├── ports/
 │   ├── RehearsalRepositoryPort.java   # in-port de persistência (implementado por adapter out)
 │   ├── NotificationPort.java          # out-port de envio de mensagem
-│   └── ClockPort.java                 # out-port de tempo (testabilidade do prazo de 12h)
+│   └── ClockPort.java                 # out-port de tempo (testabilidade do prazo de 24h)
 ├── application/
 │   └── RehearsalVotingService.java    # orquestra os casos de uso (novo "cérebro", sem Spring/infra)
 ├── adapters/in/web/

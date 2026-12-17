@@ -60,7 +60,7 @@
   rejeitado pelo Breno). Usar o Postgres da Evolution com um database separado (rejeitado por
   Breno: o serviço `postgres-bot` já existia no compose e isola os dados do bot).
 
-## D5 — Disparo do prazo de 12h e do lembrete de 1h antes
+## D5 — Disparo do prazo de 24h e do lembrete de 1h antes
 
 - **Decision**: Novo `RehearsalVotingScheduler` (`@Scheduled`, mesmo padrão de
   `RehearsalCloserScheduler`/`ReminderScheduler` já existentes), rodando a cada poucos
@@ -68,7 +68,7 @@
   direto) para decidir quem precisa de lembrete e quais votações devem se encerrar.
 - **Rationale**: Consistente com o resto do código (todos os prazos do bot já usam
   `@Scheduled` + polling, não filas/agendadores externos). `ClockPort` é o *seam* (Feathers)
-  que permite testar "passou 11h"/"passou 12h" sem `Thread.sleep` ou mexer no relógio real.
+  que permite testar "passou 23h"/"passou 24h" sem `Thread.sleep` ou mexer no relógio real.
 - **Alternatives considered**: `ScheduledExecutorService` por ensaio (um timer por votação)
   — rejeitado por complexidade extra sem ganho real na escala do projeto (8 pessoas, poucos
   ensaios simultâneos) e por fugir do padrão já estabelecido no código.

@@ -2,9 +2,11 @@ package com.jansen.bot.service;
 
 import com.jansen.bot.client.EvolutionClient;
 import com.jansen.bot.config.AppProperties;
+import com.jansen.bot.exception.EnsaioNaoEncontradoException;
 import com.jansen.bot.exception.NaoAutorizadoException;
 import com.jansen.bot.model.*;
 import com.jansen.bot.rehearsal.application.RehearsalVotingService;
+import com.jansen.bot.rehearsal.domain.Ensaio;
 import com.jansen.bot.rehearsal.domain.TipoEnsaio;
 import com.jansen.bot.rehearsal.domain.Voto;
 import com.jansen.bot.repository.GoogleSheetsRepository;
@@ -14,7 +16,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.Arrays;
-import java.util.Optional;
 
 /**
  * Interpreta a ação retornada pela Claude e executa a operação correspondente.
@@ -24,7 +25,6 @@ public class ActionDispatcher {
 
     private static final Logger log = LoggerFactory.getLogger(ActionDispatcher.class);
 
-    private final RehearsalService rehearsalService;
     private final BroadcastService broadcastService;
     private final GoogleSheetsRepository repository;
     private final EvolutionClient evolutionClient;
@@ -36,8 +36,7 @@ public class ActionDispatcher {
     private final RehearsalCounterService rehearsalCounterService;
     private final RehearsalVotingService votacao;
 
-    public ActionDispatcher(RehearsalService rehearsalService,
-                            BroadcastService broadcastService,
+    public ActionDispatcher(BroadcastService broadcastService,
                             GoogleSheetsRepository repository,
                             EvolutionClient evolutionClient,
                             AppProperties properties,
@@ -47,7 +46,6 @@ public class ActionDispatcher {
                             MusicSuggestionService musicSuggestionService,
                             RehearsalCounterService rehearsalCounterService,
                             RehearsalVotingService votacao) {
-        this.rehearsalService = rehearsalService;
         this.broadcastService = broadcastService;
         this.repository = repository;
         this.evolutionClient = evolutionClient;
@@ -70,10 +68,7 @@ public class ActionDispatcher {
         return switch (acao) {
             // Ensaios
             case BotAction.AGENDAR_ENSAIO -> handleScheduleRehearsal(memberPhone, action);
-            case BotAction.VOTAR_DATA -> {
-                handleVote(memberPhone, dados);
-                yield fallback(action.resposta(), "Anotado seu voto! 👍");
-            }
+            case BotAction.REMARCAR_ENSAIO -> handleRemarcarEnsaio(memberPhone, dados);
             case BotAction.CONFIRMAR_PRESENCA -> handleVotoDePresenca(memberPhone, dados, Voto.Escolha.SIM);
             case BotAction.NEGAR_PRESENCA -> handleVotoDePresenca(memberPhone, dados, Voto.Escolha.NAO);
             case BotAction.STATUS_PRESENCA -> handlePresenceStatus(dados);
@@ -83,7 +78,7 @@ public class ActionDispatcher {
             // Broadcast e setlist
             case BotAction.BROADCAST -> handleBroadcast(memberPhone, dados, action);
             case BotAction.VER_SETLIST -> handleViewSetlist(dados, action);
-            case BotAction.ATUALIZAR_SETLIST -> handleUpdateSetlist(memberPhone, dados, action);
+            case BotAction.ATUALIZAR_SETLIST -> handleUpdateSetlist(memberPhone, dados);
 
             // Shows
             case BotAction.CADASTRO_SHOW -> handleShowRegistration(memberPhone, dados);
@@ -124,6 +119,23 @@ public class ActionDispatcher {
             return "Só admin pode agendar ensaio, beleza?";
         }
         return "Ensaio " + tipo.name().toLowerCase() + " criado. Mandei o pedido de confirmação para o pessoal.";
+    }
+
+    /** T051: remarca pelo serviço novo (FR-013, FR-015); sem tipo, o serviço escolhe o ensaio mais recente. */
+    private String handleRemarcarEnsaio(String memberPhone, ClaudeAction.ActionData dados) {
+        String novaDataHora = dados != null ? dados.opcoesDatas() : null;
+        if (novaDataHora == null || novaDataHora.isBlank()) {
+            return "Não consegui entender a nova data e o horário. Pode mandar de novo? Exemplo: 25/10 às 19:00.";
+        }
+        try {
+            Ensaio ensaio = votacao.remarcar(memberPhone, tipoOuNulo(dados.tipoEnsaio()), novaDataHora);
+            return "Ensaio " + ensaio.tipo().name().toLowerCase() + " remarcado para " + ensaio.dataHora()
+                    + ". Avisei o pessoal e a votação recomeçou.";
+        } catch (NaoAutorizadoException e) {
+            return "Só admin pode remarcar ensaio, beleza?";
+        } catch (EnsaioNaoEncontradoException e) {
+            return "Não achei ensaio para remarcar.";
+        }
     }
 
     /** P-034: sem tipo (ou tipo desconhecido) o ensaio é geral. */
@@ -216,13 +228,6 @@ public class ActionDispatcher {
         return musicSuggestionService.rejectMusic(memberPhone);
     }
 
-    private void handleVote(String memberPhone, ClaudeAction.ActionData dados) {
-        repository.findNextScheduledRehearsal().ifPresent(r -> {
-            String dataOpcao = dados != null ? dados.dataOpcao() : "";
-            rehearsalService.registerVote(r.id(), memberPhone, dataOpcao);
-        });
-    }
-
     /**
      * T024: registra o voto pelo serviço novo (FR-022). Devolve vazio de propósito: o serviço já responde ao
      * integrante (FR-005) ou o ignora em silêncio (FR-020), então o WebhookService não envia mais nada.
@@ -233,11 +238,8 @@ public class ActionDispatcher {
     }
 
     private String handlePresenceStatus(ClaudeAction.ActionData dados) {
-        String rehearsalId = resolveRehearsalId(dados);
-        if (rehearsalId == null) {
-            return "Não achei ensaio agendado 🤷";
-        }
-        return rehearsalService.buildPresenceSummary(rehearsalId);
+        TipoEnsaio tipo = dados != null ? tipoOuNulo(dados.tipoEnsaio()) : null;
+        return votacao.resumoDePresenca(tipo).orElse("Não achei ensaio agendado 🤷");
     }
 
     private String handleBroadcast(String memberPhone, ClaudeAction.ActionData dados, ClaudeAction action) {
@@ -257,7 +259,7 @@ public class ActionDispatcher {
         return broadcastService.formatSetlist(rehearsalId);
     }
 
-    private String handleUpdateSetlist(String memberPhone, ClaudeAction.ActionData dados, ClaudeAction action) {
+    private String handleUpdateSetlist(String memberPhone, ClaudeAction.ActionData dados) {
         if (!isAdmin(memberPhone)) {
             return "Só admin pode editar a setlist 🎵";
         }
@@ -305,12 +307,5 @@ public class ActionDispatcher {
                 .map(PhoneUtils::normalize)
                 .anyMatch(normalized::equals)
                 || repository.findMemberByPhone(phone).map(Member::admin).orElse(false);
-    }
-
-    private void updateConversationState(String phone, String estado, String context) {
-        ConversationState state = new ConversationState(
-                phone, estado, "{\"rehearsalId\":\"" + context + "\"}", PhoneUtils.nowFormatted()
-        );
-        repository.saveConversationState(state);
     }
 }

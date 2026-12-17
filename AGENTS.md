@@ -11,6 +11,7 @@ Toda regra de negócio nova começa em `specsPAST/<nome-da-feature>.md`, seguind
 Specs existentes:
 - `specsPAST/funcionario-do-mes.md`
 - `specsPAST/marcacao-evento.md`
+- `specs/001-votacao-ensaio/`: regras de votação de ensaio
 
 **Regra importante:** se uma decisão de negócio não estiver escrita na spec correspondente, não implemente por conta própria — marque como `[PENDENTE]` na spec e pergunte antes de codar.
 

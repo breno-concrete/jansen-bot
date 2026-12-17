@@ -1,0 +1,23 @@
+# Achados do Trivy aceitos de forma consciente. Cada um tem motivo e data de validade:
+# depois de expired_at, o gate volta a falhar e obriga a reavaliar.
+
+vulnerabilities:
+  # Spring Framework 6.2.x (Spring Boot 3.5): correção só no Spring Framework 7 (Spring Boot 4).
+  # Não se aplicam hoje: o projeto não usa XsltView, SSE com view fragments nem rotas
+  # funcionais do WebFlux (o WebFlux é usado só como cliente HTTP, via WebClient).
+  - id: CVE-2026-47884
+    statement: "RCE via XsltView: o projeto não usa XsltView. Resolver migrando para Spring Boot 4."
+    expired_at: 2027-03-31
+  - id: CVE-2026-47890
+    statement: "SSE com view fragments: o projeto não usa SSE. Resolver migrando para Spring Boot 4."
+    expired_at: 2027-03-31
+  - id: CVE-2026-47892
+    statement: "Header predicate em rotas funcionais do WebFlux: o projeto não usa RouterFunction. Resolver migrando para Spring Boot 4."
+    expired_at: 2027-03-31
+
+misconfigurations:
+  # Rodar como usuário sem privilégio exige garantir que ./credentials no servidor (montado
+  # read-only) seja legível por esse usuário. Pendente de ajuste junto com o deploy da Hetzner.
+  - id: DS-0002
+    statement: "Container roda como root: corrigir com USER não-root após ajustar permissões de ./credentials no servidor."
+    expired_at: 2027-01-31

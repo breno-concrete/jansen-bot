@@ -40,8 +40,8 @@ cada User Story em `spec.md` (US1 a US4).
 2. Confirmar que todos os integrantes elegíveis (exceto projeção) recebem o pedido de
    presença — igual ao comportamento atual de `handleScheduleRehearsal`.
 3. Responder "sim"/"não" com 2+ integrantes e deixar 1 pendente.
-4. Confirmar que o pendente recebe lembrete quando faltar 1h para as 12h (ajustar
-   `ClockPort`/relógio de teste para acelerar, não esperar 11h de verdade).
+4. Confirmar que o pendente recebe lembrete quando faltar 1h para as 24h (ajustar
+   `ClockPort`/relógio de teste para acelerar, não esperar 23h de verdade).
 5. Deixar o prazo se esgotar e confirmar: relatório chega à líder, pendente aparece como
    "não respondeu" (tag distinta de recusa explícita).
 6. Como líder, pedir remarcação — confirmar aviso claro a todos e reinício da votação.

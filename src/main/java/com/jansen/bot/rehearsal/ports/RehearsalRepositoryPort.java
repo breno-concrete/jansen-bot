@@ -1,6 +1,7 @@
 package com.jansen.bot.rehearsal.ports;
 
 import com.jansen.bot.rehearsal.domain.Ensaio;
+import com.jansen.bot.rehearsal.domain.TipoEnsaio;
 
 import java.util.List;
 import java.util.Optional;
@@ -16,4 +17,7 @@ public interface RehearsalRepositoryPort {
     Optional<Ensaio> buscarPorId(String ensaioId);
 
     List<Ensaio> buscarComVotacaoAberta();
+
+    /** Ensaio criado por último, aberto ou encerrado; {@code tipo} null não filtra (FR-013). */
+    Optional<Ensaio> buscarMaisRecente(TipoEnsaio tipo);
 }

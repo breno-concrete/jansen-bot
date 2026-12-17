@@ -6,6 +6,7 @@ import java.util.List;
  * Contexto completo da banda enviado à Claude API no system prompt.
  */
 public record BandContext(
+        String dataHoraAtual,
         String bandaNome,
         List<Member> membros,
         List<Rehearsal> ensaios,

@@ -5,13 +5,11 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class EnsaioTest {
 
@@ -31,7 +29,7 @@ class EnsaioTest {
     @DisplayName("FR-019: o tipo do ensaio reconstituído (ex.: lido da persistência) é preservado")
     void reconstituir_preservaOTipo() {
         Ensaio ensaio = Ensaio.reconstituir("id-1", TipoEnsaio.VOCAL, "2026-09-25 19:00", "Estúdio X",
-                CRIADO_EM, CRIADO_EM.plus(Duration.ofHours(12)), Ensaio.Status.VOTACAO_ABERTA,
+                CRIADO_EM, CRIADO_EM.plus(Duration.ofHours(24)), Ensaio.Status.VOTACAO_ABERTA,
                 Ensaio.DecisaoFinal.PENDENTE, List.of(), List.of());
 
         assertEquals(TipoEnsaio.VOCAL, ensaio.tipo());
@@ -44,7 +42,7 @@ class EnsaioTest {
                 () -> Ensaio.criar(null, "2026-09-25 19:00", "Estúdio X", CRIADO_EM));
         assertThrows(NullPointerException.class,
                 () -> Ensaio.reconstituir("id-1", null, "2026-09-25 19:00", "Estúdio X", CRIADO_EM,
-                        CRIADO_EM.plus(Duration.ofHours(12)), Ensaio.Status.VOTACAO_ABERTA,
+                        CRIADO_EM.plus(Duration.ofHours(24)), Ensaio.Status.VOTACAO_ABERTA,
                         Ensaio.DecisaoFinal.PENDENTE, List.of(), List.of()));
     }
 
@@ -64,12 +62,12 @@ class EnsaioTest {
     }
 
     @Test
-    @DisplayName("FR-007: prazo de votação é criadoEm + 12h")
-    void criar_prazoDeVotacaoEhCriadoEmMais12Horas() {
+    @DisplayName("FR-007: prazo de votação é criadoEm + 24h")
+    void criar_prazoDeVotacaoEhCriadoEmMais24Horas() {
         Ensaio ensaio = Ensaio.criar(TipoEnsaio.GERAL, "2026-09-25 19:00", "Estúdio X", CRIADO_EM);
 
         assertEquals(CRIADO_EM, ensaio.criadoEm());
-        assertEquals(CRIADO_EM.plus(Duration.ofHours(12)), ensaio.prazoVotacaoEm());
+        assertEquals(CRIADO_EM.plus(Duration.ofHours(24)), ensaio.prazoVotacaoEm());
     }
 
     @Test
@@ -132,5 +130,301 @@ class EnsaioTest {
         ensaio.registrarVoto("11999992222", Voto.Escolha.NAO, CRIADO_EM);
 
         assertEquals(2, ensaio.votos().size());
+    }
+
+
+    private Ensaio carregarDoBanco(String id) {
+        Instant agora = Instant.parse("2026-10-20T19:00:00Z");
+        return Ensaio.reconstituir(
+                id,
+                TipoEnsaio.values()[0],   // qualquer tipo serve aqui
+                "terça 19h",
+                "Estúdio",
+                agora,
+                agora.plusSeconds(24 * 3600),
+                Ensaio.Status.VOTACAO_ABERTA,
+                Ensaio.DecisaoFinal.PENDENTE,
+                List.of(),
+                List.of()
+        );
+    }
+
+
+    @Test
+    void doisObjetosComMesmoIdSaoIguais() {
+        Ensaio a = carregarDoBanco("abc");
+        Ensaio b = carregarDoBanco("abc");
+
+        assertNotSame(a, b);
+        assertEquals(a, b);
+    }
+
+    @Test
+    void hashSetEncontraEnsaioCarregadoDeNovo() {
+        Set<Ensaio> ensaios = new HashSet<>();
+        ensaios.add(carregarDoBanco("abc"));
+
+        Ensaio mesmoEnsaio = carregarDoBanco("abc");
+
+        assertTrue(ensaios.contains(mesmoEnsaio), "o set deveria achar o ensaio");
+    }
+
+    @Test
+    void hashSetNaoAceitaDuplicata() {
+        Set<Ensaio> ensaios = new HashSet<>();
+        ensaios.add(carregarDoBanco("abc"));
+        ensaios.add(carregarDoBanco("abc"));
+        assertEquals(1, ensaios.size(), "o set não deveria aceitar duplicatas");
+    }
+
+    private static Ensaio ensaioAberto() {
+        return Ensaio.criar(TipoEnsaio.GERAL, "2026-09-25 19:00", "Estúdio X", CRIADO_EM);
+    }
+
+    private static void votar(Ensaio ensaio, Voto.Escolha escolha, String... integrantes) {
+        for (String integrante : integrantes) {
+            ensaio.registrarVoto(integrante, escolha, CRIADO_EM.plus(Duration.ofHours(1)));
+        }
+    }
+
+    @Test
+    @DisplayName("FR-006: a votação encerra assim que o último elegível vota, antes das 24h")
+    void ultimoElegivelVotou_encerraAVotacao() {
+        Ensaio ensaio = ensaioAberto();
+        votar(ensaio, Voto.Escolha.SIM, "a");
+        votar(ensaio, Voto.Escolha.NAO, "b");
+
+        assertTrue(ensaio.encerrarSeTodosVotaram(Set.of("a", "b")));
+
+        assertEquals(Ensaio.Status.ENCERRADA, ensaio.status());
+    }
+
+    @Test
+    @DisplayName("FR-006: com algum elegível pendente, a votação continua aberta")
+    void faltaUmElegivel_continuaAberta() {
+        Ensaio ensaio = ensaioAberto();
+        votar(ensaio, Voto.Escolha.SIM, "a");
+
+        assertFalse(ensaio.encerrarSeTodosVotaram(Set.of("a", "b")));
+
+        assertEquals(Ensaio.Status.VOTACAO_ABERTA, ensaio.status());
+    }
+
+    @Test
+    @DisplayName("FR-006: encerrar de novo uma votação já encerrada não conta como novo encerramento")
+    void jaEncerrada_naoEncerraDeNovo() {
+        Ensaio ensaio = ensaioAberto();
+        votar(ensaio, Voto.Escolha.SIM, "a");
+        ensaio.encerrarSeTodosVotaram(Set.of("a"));
+
+        assertFalse(ensaio.encerrarSeTodosVotaram(Set.of("a")));
+    }
+
+    @Test
+    @DisplayName("FR-016: voto depois do encerramento é descartado, sem alterar votos nem reabrir")
+    void votoAposEncerramento_ehDescartado() {
+        Ensaio ensaio = ensaioAberto();
+        votar(ensaio, Voto.Escolha.SIM, "a");
+        ensaio.encerrarSeTodosVotaram(Set.of("a"));
+
+        assertFalse(ensaio.registrarVoto("a", Voto.Escolha.NAO, CRIADO_EM.plus(Duration.ofHours(2))));
+
+        assertEquals(Voto.Escolha.SIM, ensaio.votos().get(0).escolha());
+        assertEquals(Ensaio.Status.ENCERRADA, ensaio.status());
+    }
+
+    @Test
+    @DisplayName("FR-010/FR-018: relatório conta sim, não e pendentes sobre os elegíveis")
+    void gerarRelatorio_contaSobreOsElegiveis() {
+        Ensaio ensaio = ensaioAberto();
+        votar(ensaio, Voto.Escolha.SIM, "a", "b");
+        votar(ensaio, Voto.Escolha.NAO, "c");
+
+        RelatorioVotacao relatorio = ensaio.gerarRelatorio(new RegraDeQuorum(), Set.of("a", "b", "c", "d"));
+
+        assertEquals(ensaio.id(), relatorio.ensaioId());
+        assertEquals(4, relatorio.totalIntegrantesElegiveis());
+        assertEquals(2, relatorio.confirmados());
+        assertEquals(1, relatorio.recusados());
+        assertEquals(1, relatorio.naoRespondeu());
+    }
+
+    @Test
+    @DisplayName("FR-018: voto de quem saiu do cadastro não entra nas contagens")
+    void gerarRelatorio_ignoraVotoDeQuemSaiuDoCadastro() {
+        Ensaio ensaio = ensaioAberto();
+        votar(ensaio, Voto.Escolha.SIM, "a", "saiu");
+
+        RelatorioVotacao relatorio = ensaio.gerarRelatorio(new RegraDeQuorum(), Set.of("a", "b"));
+
+        assertEquals(2, relatorio.totalIntegrantesElegiveis());
+        assertEquals(1, relatorio.confirmados());
+        assertEquals(1, relatorio.naoRespondeu());
+    }
+
+    @Test
+    @DisplayName("FR-011: abaixo de 50% de sim, o relatório fica abaixo do quórum (3 de 8)")
+    void gerarRelatorio_abaixoDe50PorCento() {
+        Ensaio ensaio = ensaioAberto();
+        votar(ensaio, Voto.Escolha.SIM, "a", "b", "c");
+        votar(ensaio, Voto.Escolha.NAO, "d", "e", "f", "g", "h");
+
+        assertTrue(ensaio.gerarRelatorio(new RegraDeQuorum(), Set.of("a", "b", "c", "d", "e", "f", "g", "h"))
+                .abaixoDoQuorum());
+    }
+
+    @Test
+    @DisplayName("FR-012/Edge Case: exatamente 50% de sim atinge o quórum (4 de 8)")
+    void gerarRelatorio_exatamente50PorCento() {
+        Ensaio ensaio = ensaioAberto();
+        votar(ensaio, Voto.Escolha.SIM, "a", "b", "c", "d");
+        votar(ensaio, Voto.Escolha.NAO, "e", "f", "g", "h");
+
+        assertFalse(ensaio.gerarRelatorio(new RegraDeQuorum(), Set.of("a", "b", "c", "d", "e", "f", "g", "h"))
+                .abaixoDoQuorum());
+    }
+
+    private static final Instant VINTE_E_TRES_HORAS = CRIADO_EM.plus(Duration.ofHours(23));
+    private static final Instant VINTE_E_QUATRO_HORAS = CRIADO_EM.plus(Duration.ofHours(24));
+
+    @Test
+    @DisplayName("FR-008: com 23h de votação, quem está pendente recebe lembrete uma única vez")
+    void lembrete_vinteETresHoras_soUmaVez() {
+        Ensaio ensaio = ensaioAberto();
+        votar(ensaio, Voto.Escolha.SIM, "a");
+
+        assertEquals(List.of("b"), ensaio.registrarLembrete(Set.of("a", "b"), VINTE_E_TRES_HORAS));
+        assertEquals(List.of(), ensaio.registrarLembrete(Set.of("a", "b"), VINTE_E_TRES_HORAS.plus(Duration.ofMinutes(5))));
+    }
+
+    @Test
+    @DisplayName("FR-008: antes de 23h não há lembrete, e ele continua disponível para depois")
+    void lembrete_antesDeVinteETresHoras_naoEnvia() {
+        Ensaio ensaio = ensaioAberto();
+
+        assertEquals(List.of(), ensaio.registrarLembrete(Set.of("a"), VINTE_E_TRES_HORAS.minusSeconds(1)));
+        assertEquals(List.of("a"), ensaio.registrarLembrete(Set.of("a"), VINTE_E_TRES_HORAS));
+    }
+
+    @Test
+    @DisplayName("FR-008: lembrete já enviado continua valendo depois de reiniciar o bot")
+    void lembrete_jaEnviado_sobreviveAReconstituir() {
+        Ensaio ensaio = Ensaio.reconstituir("id-1", TipoEnsaio.GERAL, "2026-09-25 19:00", "Estúdio X",
+                CRIADO_EM, VINTE_E_QUATRO_HORAS, Ensaio.Status.VOTACAO_ABERTA, Ensaio.DecisaoFinal.PENDENTE,
+                List.of(), List.of(), VINTE_E_TRES_HORAS);
+
+        assertEquals(List.of(), ensaio.registrarLembrete(Set.of("a"), VINTE_E_TRES_HORAS.plus(Duration.ofMinutes(5))));
+        assertEquals(VINTE_E_TRES_HORAS, ensaio.lembreteEnviadoEm());
+    }
+
+    @Test
+    @DisplayName("FR-008: com o prazo esgotado não se manda mais lembrete")
+    void lembrete_prazoEsgotado_naoEnvia() {
+        assertEquals(List.of(), ensaioAberto().registrarLembrete(Set.of("a"), VINTE_E_QUATRO_HORAS));
+    }
+
+    @Test
+    @DisplayName("FR-007/FR-009: com 24h, encerra e cada pendente vira NAO_RESPONDEU, sem data de resposta")
+    void prazo_vinteEQuatroHoras_encerraMarcandoPendentes() {
+        Ensaio ensaio = ensaioAberto();
+
+        assertTrue(ensaio.encerrarPorPrazo(Set.of("a"), VINTE_E_QUATRO_HORAS));
+
+        assertEquals(Ensaio.Status.ENCERRADA, ensaio.status());
+        Voto voto = ensaio.votos().get(0);
+        assertEquals(Voto.Escolha.NAO_RESPONDEU, voto.escolha());
+        assertNull(voto.respondidoEm());
+    }
+
+    @Test
+    @DisplayName("FR-007: antes das 24h a votação não encerra por prazo")
+    void prazo_antesDasVinteEQuatroHoras_naoEncerra() {
+        Ensaio ensaio = ensaioAberto();
+
+        assertFalse(ensaio.encerrarPorPrazo(Set.of("a"), VINTE_E_QUATRO_HORAS.minusSeconds(1)));
+
+        assertEquals(Ensaio.Status.VOTACAO_ABERTA, ensaio.status());
+        assertEquals(List.of(), ensaio.votos());
+    }
+
+    @Test
+    @DisplayName("FR-007: votação já encerrada não encerra por prazo de novo")
+    void prazo_jaEncerrada_naoEncerraDeNovo() {
+        Ensaio ensaio = ensaioAberto();
+        ensaio.encerrarPorPrazo(Set.of("a"), VINTE_E_QUATRO_HORAS);
+
+        assertFalse(ensaio.encerrarPorPrazo(Set.of("a"), VINTE_E_QUATRO_HORAS.plusSeconds(1)));
+    }
+
+    @Test
+    @DisplayName("US3 cenário 3: quem respondeu depois do lembrete mantém a resposta, sem a tag")
+    void prazo_respondeuDepoisDoLembrete_mantemResposta() {
+        Ensaio ensaio = ensaioAberto();
+        ensaio.registrarLembrete(Set.of("a", "b"), VINTE_E_TRES_HORAS);
+        ensaio.registrarVoto("a", Voto.Escolha.NAO, VINTE_E_TRES_HORAS.plus(Duration.ofMinutes(10)));
+
+        ensaio.encerrarPorPrazo(Set.of("a", "b"), VINTE_E_QUATRO_HORAS);
+
+        RelatorioVotacao relatorio = ensaio.gerarRelatorio(new RegraDeQuorum(), Set.of("a", "b"));
+        assertEquals(1, relatorio.recusados());
+        assertEquals(1, relatorio.naoRespondeu());
+    }
+
+    private static final Instant REMARCADO_EM = CRIADO_EM.plus(Duration.ofHours(2));
+
+    @Test
+    @DisplayName("FR-013/FR-014/FR-017: remarcar com votação aberta zera os votos, troca a data e reconta o prazo")
+    void remarcar_votacaoAberta_reiniciaARodada() {
+        Ensaio ensaio = ensaioAberto();
+        votar(ensaio, Voto.Escolha.SIM, "a");
+
+        ensaio.remarcar("08/11/2026 19:00", REMARCADO_EM);
+
+        assertEquals("08/11/2026 19:00", ensaio.dataHora());
+        assertEquals(List.of(), ensaio.votos());
+        assertEquals(Ensaio.Status.VOTACAO_ABERTA, ensaio.status());
+        assertEquals(REMARCADO_EM.plus(Duration.ofHours(24)), ensaio.prazoVotacaoEm());
+        assertEquals(List.of(new Ensaio.Remarcacao("08/11/2026 19:00", REMARCADO_EM)), ensaio.historicoRemarcacoes());
+    }
+
+    @Test
+    @DisplayName("FR-013/US4 cenário 2: remarcar reabre uma votação já encerrada")
+    void remarcar_votacaoEncerrada_reabre() {
+        Ensaio ensaio = ensaioAberto();
+        votar(ensaio, Voto.Escolha.SIM, "a");
+        ensaio.encerrarSeTodosVotaram(Set.of("a"));
+
+        ensaio.remarcar("08/11/2026 19:00", REMARCADO_EM);
+
+        assertEquals(Ensaio.Status.VOTACAO_ABERTA, ensaio.status());
+        assertEquals(List.of(), ensaio.votos());
+        assertTrue(ensaio.registrarVoto("a", Voto.Escolha.NAO, REMARCADO_EM.plusSeconds(60)));
+    }
+
+    @Test
+    @DisplayName("Edge Case: duas remarcações seguidas, vale a mais recente e o prazo reconta a partir dela")
+    void remarcar_duasVezes_valeAMaisRecente() {
+        Ensaio ensaio = ensaioAberto();
+        Instant segunda = REMARCADO_EM.plus(Duration.ofHours(1));
+
+        ensaio.remarcar("08/11/2026 19:00", REMARCADO_EM);
+        ensaio.remarcar("09/11/2026 20:00", segunda);
+
+        assertEquals("09/11/2026 20:00", ensaio.dataHora());
+        assertEquals(segunda.plus(Duration.ofHours(24)), ensaio.prazoVotacaoEm());
+        assertEquals(2, ensaio.historicoRemarcacoes().size());
+    }
+
+    @Test
+    @DisplayName("FR-008/FR-017: a nova rodada tem direito a um novo lembrete")
+    void remarcar_liberaNovoLembrete() {
+        Ensaio ensaio = ensaioAberto();
+        ensaio.registrarLembrete(Set.of("a"), VINTE_E_TRES_HORAS);
+
+        ensaio.remarcar("08/11/2026 19:00", VINTE_E_TRES_HORAS.plusSeconds(60));
+
+        assertNull(ensaio.lembreteEnviadoEm());
+        assertEquals(List.of("a"), ensaio.registrarLembrete(Set.of("a"),
+                VINTE_E_TRES_HORAS.plusSeconds(60).plus(Duration.ofHours(23))));
     }
 }

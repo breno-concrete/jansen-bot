@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<!--
+  Regras extras de lint do PMD (quality gate). O pom.xml soma este arquivo ao conjunto padrão
+  do maven-pmd-plugin (código morto, imports inúteis, catch vazio, equals sem hashCode...).
+  Aqui entram regras contra "erro mascarado", padrão que cresceu com código gerado por IA
+  (GitClear 2026: +47%). O build falha com qualquer violação: o código começou zerado em 2026-12.
+-->
+<ruleset name="jansen-bot"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+    <description>Lint do jansen-bot</description>
+
+    <!-- Erro mascarado / tratamento de exceção -->
+    <rule ref="category/java/errorprone.xml/AvoidCatchingThrowable"/>
+    <rule ref="category/java/errorprone.xml/AvoidCatchingNPE"/>
+    <rule ref="category/java/errorprone.xml/EmptyFinalizer"/>
+    <rule ref="category/java/bestpractices.xml/AvoidPrintStackTrace"/>
+    <rule ref="category/java/bestpractices.xml/PreserveStackTrace"/>
+    <rule ref="category/java/bestpractices.xml/SystemPrintln"/>
+
+    <!-- Bugs comuns -->
+    <rule ref="category/java/errorprone.xml/CompareObjectsWithEquals"/>
+    <rule ref="category/java/errorprone.xml/UseEqualsToCompareStrings"/>
+    <rule ref="category/java/bestpractices.xml/UnusedAssignment"/>
+</ruleset>

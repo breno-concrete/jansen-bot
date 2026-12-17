@@ -22,3 +22,16 @@ Thumbs.db
 
 PLANO-REFACTOR.md
 plan.md
+
+# Deploy GCP (imagem e backup com dados)
+jansen-bot.tar
+bot.sql
+
+# Dados pessoais e de sessão do WhatsApp (repositório público)
+payload.json
+qrcode*.png
+
+# Configuração local do Claude Code (permissões desta máquina)
+.claude/settings.local.json
+# Trava de testes da fase de implementação (ver CLAUDE.md)
+.claude/.lock-tests

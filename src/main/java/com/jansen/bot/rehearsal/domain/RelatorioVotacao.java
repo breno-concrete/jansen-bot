@@ -1,13 +1,13 @@
 package com.jansen.bot.rehearsal.domain;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
 /**
  * Resumo gerado ao encerrar uma votação (data-model.md § RelatorioVotacao; FR-010/FR-011).
  * Calculado, não persistido. A soma das contagens deve fechar com o total de elegíveis (FR-018).
  * O total vem do cadastro vigente, calculado por quem cria o relatório; aqui ele é só validado.
  * A decisão de quórum vem de {@link RegraDeQuorum} (research.md D6).
- * <p>
- * {@code percentualSim} (campo derivado, só para exibição) ainda não está aqui: o tipo não está
- * definido nos documentos. Ver {@code pendencias.md}, P-002.
  */
 public record RelatorioVotacao(
         String ensaioId,
@@ -23,5 +23,15 @@ public record RelatorioVotacao(
             throw new IllegalArgumentException(
                     "confirmados + recusados + naoRespondeu deve ser igual a totalIntegrantesElegiveis");
         }
+    }
+
+    /** FR-010: porcentagem de "sim" sobre os elegíveis, só para exibição (o quórum fica em RegraDeQuorum, D6). */
+    public String percentualSim() {
+        if (totalIntegrantesElegiveis == 0) {
+            return "0,0%";
+        }
+        BigDecimal percentual = BigDecimal.valueOf(confirmados * 100L)
+                .divide(BigDecimal.valueOf(totalIntegrantesElegiveis), 1, RoundingMode.HALF_UP);
+        return percentual.toPlainString().replace('.', ',') + "%";
     }
 }

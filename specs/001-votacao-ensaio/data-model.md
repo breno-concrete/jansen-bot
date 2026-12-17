@@ -12,10 +12,11 @@ de persistência existentes, `Rehearsal` e `ResponseRecord`).
 | `dataHora` | `String`/`LocalDateTime` | data/hora do ensaio (decidida pela líder, sem votação de datas — spec não pede múltiplas opções) |
 | `local` | `String` | default `"A definir"` se não informado (comportamento já existente, preservar) |
 | `tipo` | enum `TipoEnsaio`: `VOCAL`, `INSTRUMENTAL`, `GERAL` | obrigatório (FR-019); define quem é convocado, quem pode votar (FR-020) e o universo do quórum (FR-018). No banco: `ensaio.tipo VARCHAR(32) NOT NULL` (migration V3) |
-| `criadoEm` | `Instant` (via `ClockPort`) | usado para calcular o prazo de 12h (FR-007) |
-| `prazoVotacaoEm` | `Instant` | `criadoEm + 12h`; **reiniciado a cada remarcação** (FR-017) |
+| `criadoEm` | `Instant` (via `ClockPort`) | usado para calcular o prazo de 24h (FR-007) |
+| `prazoVotacaoEm` | `Instant` | `criadoEm + 24h`; **reiniciado a cada remarcação** (FR-017) |
 | `status` | enum `VOTACAO_ABERTA`, `ENCERRADA` | ver transições abaixo |
 | `decisaoFinal` | enum `PENDENTE`, `CONFIRMADO`, `CANCELADO` | setado pela líder após receber o relatório (FR-011/FR-012) |
+| `lembreteEnviadoEm` | `Instant` \| `null` | quando o lembrete saiu (FR-008); evita repetição, inclusive depois de reiniciar o bot (migration V4) |
 | `historicoRemarcacoes` | `List<Remarcacao>` | cada remarcação = novo `dataHora` + timestamp (FR-013/FR-014) |
 
 **Transições de `status`**:
