@@ -14,10 +14,10 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /** Entidade JPA de {@link Ensaio} (só do adapter; o domínio não tem anotações JPA). */
 @Entity
@@ -52,7 +52,7 @@ class EnsaioJpaEntity {
     private Ensaio.DecisaoFinal decisaoFinal;
 
     @Column(name = "lembrete_enviado_em")
-    private Instant lembreteEnviadoEm;
+    private @Nullable Instant lembreteEnviadoEm;
 
     @ElementCollection
     @CollectionTable(name = "ensaio_remarcacao", joinColumns = @JoinColumn(name = "ensaio_id"))
@@ -64,8 +64,7 @@ class EnsaioJpaEntity {
     @OrderBy("respondidoEm ASC")
     private List<VotoEmbeddable> votos = new ArrayList<>();
 
-    protected EnsaioJpaEntity() {
-    }
+    protected EnsaioJpaEntity() {}
 
     static EnsaioJpaEntity de(Ensaio ensaio) {
         EnsaioJpaEntity e = new EnsaioJpaEntity();
@@ -78,10 +77,9 @@ class EnsaioJpaEntity {
         e.status = ensaio.status();
         e.decisaoFinal = ensaio.decisaoFinal();
         e.lembreteEnviadoEm = ensaio.lembreteEnviadoEm();
-        ensaio.historicoRemarcacoes().forEach(r ->
-                e.historicoRemarcacoes.add(new RemarcacaoEmbeddable(r.dataHora(), r.remarcadoEm())));
-        ensaio.votos().forEach(v ->
-                e.votos.add(new VotoEmbeddable(v.integranteId(), v.escolha(), v.respondidoEm())));
+        ensaio.historicoRemarcacoes()
+                .forEach(r -> e.historicoRemarcacoes.add(new RemarcacaoEmbeddable(r.dataHora(), r.remarcadoEm())));
+        ensaio.votos().forEach(v -> e.votos.add(new VotoEmbeddable(v.integranteId(), v.escolha(), v.respondidoEm())));
         return e;
     }
 
@@ -92,8 +90,18 @@ class EnsaioJpaEntity {
         List<Voto> votosDominio = votos.stream()
                 .map(v -> new Voto(v.integranteId, id, v.escolha, v.respondidoEm))
                 .toList();
-        return Ensaio.reconstituir(id, tipo, dataHora, local, criadoEm, prazoVotacaoEm, status, decisaoFinal,
-                historico, votosDominio, lembreteEnviadoEm);
+        return Ensaio.reconstituir(
+                id,
+                tipo,
+                dataHora,
+                local,
+                criadoEm,
+                prazoVotacaoEm,
+                status,
+                decisaoFinal,
+                historico,
+                votosDominio,
+                lembreteEnviadoEm);
     }
 
     @Embeddable
@@ -107,12 +115,11 @@ class EnsaioJpaEntity {
         private Voto.Escolha escolha;
 
         @Column(name = "respondido_em")
-        private Instant respondidoEm;
+        private @Nullable Instant respondidoEm;
 
-        protected VotoEmbeddable() {
-        }
+        protected VotoEmbeddable() {}
 
-        VotoEmbeddable(String integranteId, Voto.Escolha escolha, Instant respondidoEm) {
+        VotoEmbeddable(String integranteId, Voto.Escolha escolha, @Nullable Instant respondidoEm) {
             this.integranteId = integranteId;
             this.escolha = escolha;
             this.respondidoEm = respondidoEm;
@@ -128,8 +135,7 @@ class EnsaioJpaEntity {
         @Column(name = "remarcado_em", nullable = false)
         private Instant remarcadoEm;
 
-        protected RemarcacaoEmbeddable() {
-        }
+        protected RemarcacaoEmbeddable() {}
 
         RemarcacaoEmbeddable(String dataHora, Instant remarcadoEm) {
             this.dataHora = dataHora;

@@ -2,14 +2,13 @@ package com.jansen.bot.rehearsal.adapters.in;
 
 import com.jansen.bot.rehearsal.domain.TipoEnsaio;
 import com.jansen.bot.rehearsal.domain.Voto;
-
-import org.springframework.stereotype.Component;
-
 import java.text.Normalizer;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Component;
 
 /**
  * Reconhece, sem IA, mensagens que são inteiramente um voto: uma palavra de sim/não e, opcionalmente,
@@ -58,7 +57,7 @@ public class InterpretadorDeVoto {
         return semAcento.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim();
     }
 
-    private TipoEnsaio tipoDe(String palavra) {
+    private @Nullable TipoEnsaio tipoDe(String palavra) {
         for (TipoEnsaio tipo : TipoEnsaio.values()) {
             if (tipo.name().toLowerCase(Locale.ROOT).equals(palavra)) {
                 return tipo;
