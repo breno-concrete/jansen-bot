@@ -14,7 +14,7 @@ RUN ["mvn", "package", "-DskipTests"]
 # Comandos para compilação e geração do .jar
 # Pula os testes pois um depende de um impementação futura dentro do docker
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 # Inicia outro estágio
 
 RUN apk upgrade --no-cache
