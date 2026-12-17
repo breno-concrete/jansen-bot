@@ -54,21 +54,21 @@ os campos da spec (V5). Sem isso nenhuma conta de "24h antes", "30 min antes" ou
 
 ### Tests
 
-- [ ] T003 [P] Criar `test/rehearsal/domain/DataHoraDoEnsaioTest.java`: `"20/12/2026 19:00"` vira o `Instant` de 19:00 em `America/Sao_Paulo`; `"20/12 19h"`, `"amanhã"`, `""` e `null` são recusados.
-- [ ] T004 [P] Em `test/rehearsal/domain/EnsaioTest.java`: `criar` preenche `inicioEm`; `remarcar` recalcula `inicioEm` e zera `lembrete24hEnviadoEm`/`lembrete2hEnviadoEm`; `reconstituir` aceita `inicioEm` nulo (ensaio antigo).
-- [ ] T005 [P] Em `test/rehearsal/adapters/out/persistence/PostgresRehearsalAdapterTest.java` (Testcontainers): salvar e ler de volta um `Ensaio` com `inicioEm`, `encerradoEm`, os dois lembretes, `decisaoFinal = REALIZADO`, voto com `motivo`/`aguardandoMotivo` e uma `Presenca`.
-- [ ] T006 [P] Em `test/rehearsal/application/RehearsalVotingServiceTest.java`: `criarEnsaio` e `remarcar` com data fora de `dd/MM/yyyy HH:mm` lançam `DataHoraInvalidaException` sem salvar nem notificar. Em `test/service/ActionDispatcherAgendarEnsaioTest.java`: essa exceção vira a resposta do FR-002 da spec-001 ("Não consegui entender a data e o horário do ensaio...").
-- [ ] T007 **Gate**: Breno revisa T003–T006, commit `test(002): fundação do ciclo do ensaio`, criar `.claude/.lock-tests`.
+- [x] T003 [P] Criar `test/rehearsal/domain/DataHoraDoEnsaioTest.java`: `"20/12/2026 19:00"` vira o `Instant` de 19:00 em `America/Sao_Paulo`; `"20/12 19h"`, `"amanhã"`, `""` e `null` são recusados.
+- [x] T004 [P] Em `test/rehearsal/domain/EnsaioTest.java`: `criar` preenche `inicioEm`; `remarcar` recalcula `inicioEm` e zera `lembrete24hEnviadoEm`/`lembrete2hEnviadoEm`; `reconstituir` aceita `inicioEm` nulo (ensaio antigo).
+- [x] T005 [P] Em `test/rehearsal/adapters/out/persistence/PostgresRehearsalAdapterTest.java` (Testcontainers): salvar e ler de volta um `Ensaio` com `inicioEm`, `encerradoEm`, os dois lembretes, `decisaoFinal = REALIZADO`, voto com `motivo`/`aguardandoMotivo` e uma `Presenca`.
+- [x] T006 [P] Em `test/rehearsal/application/RehearsalVotingServiceTest.java`: `criarEnsaio` e `remarcar` com data fora de `dd/MM/yyyy HH:mm` lançam `DataHoraInvalidaException` sem salvar nem notificar. Em `test/service/ActionDispatcherAgendarEnsaioTest.java`: essa exceção vira a resposta do FR-002 da spec-001 ("Não consegui entender a data e o horário do ensaio...").
+- [x] T007 **Gate**: Breno revisa T003–T006, commit `test(002): fundação do ciclo do ensaio`, criar `.claude/.lock-tests`.
 
 ### Implementation
 
-- [ ] T008 Criar `src/main/resources/db/migration/V5__ciclo_do_ensaio.sql` conforme `data-model.md` § Persistência: colunas novas em `ensaio` e `voto`, tabela `presenca`, e preenchimento de `inicio_em` só onde `data_hora ~ '^\d{2}/\d{2}/\d{4} \d{2}:\d{2}$'` (`to_timestamp(...) AT TIME ZONE 'America/Sao_Paulo'`). Não editar V1–V4.
-- [ ] T009 [P] Criar `main/rehearsal/domain/DataHoraDoEnsaio.java` (value object: texto original + `Instant`; fábrica que lança `DataHoraInvalidaException`) e `main/exception/DataHoraInvalidaException.java`.
-- [ ] T010 [P] Criar `main/rehearsal/domain/Presenca.java` (`record Presenca(String integranteId, Instant chegouEm)`) e adicionar `@Nullable String motivo` e `boolean aguardandoMotivo` em `main/rehearsal/domain/Voto.java` (ajustar quem constrói `Voto`).
-- [ ] T011 Em `main/rehearsal/domain/Ensaio.java`: `DecisaoFinal.REALIZADO`; campos `@Nullable inicioEm`, `encerradoEm`, `lembrete24hEnviadoEm`, `lembrete2hEnviadoEm`; mapa de `presencas`; `criar`/`remarcar` usam `DataHoraDoEnsaio`; nova sobrecarga de `reconstituir` com os campos novos.
-- [ ] T012 Em `main/rehearsal/adapters/out/persistence/`: campos novos em `EnsaioJpaEntity`, nova `PresencaJpaEntity` (coleção do ensaio, `ON DELETE CASCADE`) e mapeamento em `PostgresRehearsalAdapter`.
-- [ ] T013 Em `main/rehearsal/application/RehearsalVotingService.java` (`criarEnsaio`, `remarcar`) e `main/service/ActionDispatcher.java` (`handleScheduleRehearsal`, `handleRemarcarEnsaio`): validar a data e responder o texto do FR-002.
-- [ ] T014 Remover `.claude/.lock-tests`, `./mvnw spotless:apply`, `./mvnw test` verde.
+- [x] T008 Criar `src/main/resources/db/migration/V5__ciclo_do_ensaio.sql` conforme `data-model.md` § Persistência: colunas novas em `ensaio` e `voto`, tabela `presenca`, e preenchimento de `inicio_em` só onde `data_hora ~ '^\d{2}/\d{2}/\d{4} \d{2}:\d{2}$'` (`to_timestamp(...) AT TIME ZONE 'America/Sao_Paulo'`). Não editar V1–V4. _Feita pelo Opus; backfill só das linhas nos dois formatos._
+- [x] T009 [P] Criar `main/rehearsal/domain/DataHoraDoEnsaio.java` (value object: texto original + `Instant`; fábrica que lança `DataHoraInvalidaException`) e `main/exception/DataHoraInvalidaException.java`.
+- [x] T010 [P] Criar `main/rehearsal/domain/Presenca.java` (`record Presenca(String integranteId, Instant chegouEm)`) e adicionar `@Nullable String motivo` e `boolean aguardandoMotivo` em `main/rehearsal/domain/Voto.java` (ajustar quem constrói `Voto`).
+- [x] T011 Em `main/rehearsal/domain/Ensaio.java`: `DecisaoFinal.REALIZADO`; campos `@Nullable inicioEm`, `encerradoEm`, `lembrete24hEnviadoEm`, `lembrete2hEnviadoEm`; mapa de `presencas`; `criar`/`remarcar` usam `DataHoraDoEnsaio`; nova sobrecarga de `reconstituir` com os campos novos.
+- [x] T012 Em `main/rehearsal/adapters/out/persistence/`: campos novos em `EnsaioJpaEntity`, nova `PresencaJpaEntity` (coleção do ensaio, `ON DELETE CASCADE`) e mapeamento em `PostgresRehearsalAdapter`.
+- [x] T013 Em `main/rehearsal/application/RehearsalVotingService.java` (`criarEnsaio`, `remarcar`) e `main/service/ActionDispatcher.java` (`handleScheduleRehearsal`, `handleRemarcarEnsaio`): validar a data e responder o texto do FR-002.
+- [x] T014 Remover `.claude/.lock-tests`, `./mvnw spotless:apply`, `./mvnw test` verde.
 
 **Checkpoint**: ensaios novos têm `inicioEm`; banco na V5; nada muda para a banda ainda.
 

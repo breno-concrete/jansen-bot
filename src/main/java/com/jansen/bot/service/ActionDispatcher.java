@@ -2,6 +2,7 @@ package com.jansen.bot.service;
 
 import com.jansen.bot.client.EvolutionClient;
 import com.jansen.bot.config.AppProperties;
+import com.jansen.bot.exception.DataHoraInvalidaException;
 import com.jansen.bot.exception.EnsaioNaoEncontradoException;
 import com.jansen.bot.exception.NaoAutorizadoException;
 import com.jansen.bot.model.*;
@@ -11,11 +12,10 @@ import com.jansen.bot.rehearsal.domain.TipoEnsaio;
 import com.jansen.bot.rehearsal.domain.Voto;
 import com.jansen.bot.repository.GoogleSheetsRepository;
 import com.jansen.bot.util.PhoneUtils;
+import java.util.Arrays;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-
-import java.util.Arrays;
 
 /**
  * Interpreta a ação retornada pela Claude e executa a operação correspondente.
@@ -36,16 +36,17 @@ public class ActionDispatcher {
     private final RehearsalCounterService rehearsalCounterService;
     private final RehearsalVotingService votacao;
 
-    public ActionDispatcher(BroadcastService broadcastService,
-                            GoogleSheetsRepository repository,
-                            EvolutionClient evolutionClient,
-                            AppProperties properties,
-                            ShowService showService,
-                            ArrivalService arrivalService,
-                            MemberOfMonthService memberOfMonthService,
-                            MusicSuggestionService musicSuggestionService,
-                            RehearsalCounterService rehearsalCounterService,
-                            RehearsalVotingService votacao) {
+    public ActionDispatcher(
+            BroadcastService broadcastService,
+            GoogleSheetsRepository repository,
+            EvolutionClient evolutionClient,
+            AppProperties properties,
+            ShowService showService,
+            ArrivalService arrivalService,
+            MemberOfMonthService memberOfMonthService,
+            MusicSuggestionService musicSuggestionService,
+            RehearsalCounterService rehearsalCounterService,
+            RehearsalVotingService votacao) {
         this.broadcastService = broadcastService;
         this.repository = repository;
         this.evolutionClient = evolutionClient;
@@ -117,6 +118,8 @@ public class ActionDispatcher {
             votacao.criarEnsaio(memberPhone, tipo, dataHora, dados.local());
         } catch (NaoAutorizadoException e) {
             return "Só admin pode agendar ensaio, beleza?";
+        } catch (DataHoraInvalidaException e) {
+            return "Não consegui entender a data e o horário do ensaio. Pode mandar de novo? Exemplo: 25/10 às 19:00.";
         }
         return "Ensaio " + tipo.name().toLowerCase() + " criado. Mandei o pedido de confirmação para o pessoal.";
     }
@@ -135,6 +138,8 @@ public class ActionDispatcher {
             return "Só admin pode remarcar ensaio, beleza?";
         } catch (EnsaioNaoEncontradoException e) {
             return "Não achei ensaio para remarcar.";
+        } catch (DataHoraInvalidaException e) {
+            return "Não consegui entender a nova data e o horário. Pode mandar de novo? Exemplo: 25/10 às 19:00.";
         }
     }
 
@@ -173,8 +178,8 @@ public class ActionDispatcher {
         if (show == null) {
             return "Não tem show pendente de confirmação 🤷";
         }
-        return String.format("Show cadastrado! 🎉\n*%s* — %s às %s no %s",
-                show.nome(), show.data(), show.horario(), show.local());
+        return String.format(
+                "Show cadastrado! 🎉\n*%s* — %s às %s no %s", show.nome(), show.data(), show.horario(), show.local());
     }
 
     private String handleCancelShow(String memberPhone) {
@@ -197,9 +202,8 @@ public class ActionDispatcher {
     }
 
     private String handleMemberOfMonthVote(String memberPhone, ClaudeAction.ActionData dados, ClaudeAction action) {
-        int voteNumber = dados != null && dados.voteNumber() != null
-                ? dados.voteNumber()
-                : parseVoteNumber(action.resposta());
+        int voteNumber =
+                dados != null && dados.voteNumber() != null ? dados.voteNumber() : parseVoteNumber(action.resposta());
         if (voteNumber <= 0) {
             return fallback(action.resposta(), "Manda o número do membro que você quer votar 🔢");
         }
@@ -303,9 +307,9 @@ public class ActionDispatcher {
     private boolean isAdmin(String phone) {
         String normalized = PhoneUtils.normalize(phone);
         return Arrays.stream(properties.getAdminPhones().split(","))
-                .map(String::trim)
-                .map(PhoneUtils::normalize)
-                .anyMatch(normalized::equals)
+                        .map(String::trim)
+                        .map(PhoneUtils::normalize)
+                        .anyMatch(normalized::equals)
                 || repository.findMemberByPhone(phone).map(Member::admin).orElse(false);
     }
 }
