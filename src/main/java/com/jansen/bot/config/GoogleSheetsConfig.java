@@ -64,7 +64,8 @@ public class GoogleSheetsConfig {
             }
             throw new IOException(
                     "Arquivo de credenciais Google não encontrado em: " + credentialsPath
-                            + ". Veja docs/CONFIGURACAO.md para instruções."
+                            + ". Veja docs/CONFIGURACAO.md para instruções.",
+                    e
             );
         }
     }
