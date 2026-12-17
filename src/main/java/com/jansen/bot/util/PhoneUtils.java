@@ -1,6 +1,5 @@
 package com.jansen.bot.util;
 
-import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
@@ -9,8 +8,7 @@ import java.util.UUID;
  */
 public final class PhoneUtils {
 
-    private static final DateTimeFormatter SHEET_DATETIME =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final DateTimeFormatter SHEET_DATETIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private PhoneUtils() {}
 
@@ -41,6 +39,6 @@ public final class PhoneUtils {
     }
 
     public static String nowFormatted() {
-        return LocalDateTime.now().format(SHEET_DATETIME);
+        return DateUtils.nowDateTimeBrazil().format(SHEET_DATETIME);
     }
 }

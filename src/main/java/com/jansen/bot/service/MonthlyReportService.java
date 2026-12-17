@@ -7,13 +7,12 @@ import com.jansen.bot.model.*;
 import com.jansen.bot.repository.GoogleSheetsRepository;
 import com.jansen.bot.util.DateUtils;
 import com.jansen.bot.util.PhoneUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
-
 import java.time.YearMonth;
 import java.util.*;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
 
 /**
  * Relatórios mensais: presença, pódio e pontualidade.
@@ -28,10 +27,11 @@ public class MonthlyReportService {
     private final ArrivalService arrivalService;
     private final ObjectMapper objectMapper;
 
-    public MonthlyReportService(GoogleSheetsRepository repository,
-                                EvolutionClient evolutionClient,
-                                ArrivalService arrivalService,
-                                ObjectMapper objectMapper) {
+    public MonthlyReportService(
+            GoogleSheetsRepository repository,
+            EvolutionClient evolutionClient,
+            ArrivalService arrivalService,
+            ObjectMapper objectMapper) {
         this.repository = repository;
         this.evolutionClient = evolutionClient;
         this.arrivalService = arrivalService;
@@ -42,7 +42,7 @@ public class MonthlyReportService {
      * Gera e envia relatórios do mês anterior (dia 1º às 08h).
      */
     public void generateMonthlyReports() {
-        YearMonth previous = YearMonth.now().minusMonths(1);
+        YearMonth previous = YearMonth.now(DateUtils.ZONE_BR).minusMonths(1);
         int mes = previous.getMonthValue();
         int ano = previous.getYear();
 
@@ -61,19 +61,20 @@ public class MonthlyReportService {
         evolutionClient.sleepDelay(15000);
         broadcastReport(podium);
 
-        saveReport(mes, ano, Map.of(
-                "pontualidade", punctuality,
-                "presenca", presence,
-                "podio", podium
-        ));
+        saveReport(
+                mes,
+                ano,
+                Map.of(
+                        "pontualidade", punctuality,
+                        "presenca", presence,
+                        "podio", podium));
 
         log.info("Relatórios mensais de {}/{} enviados", mes, ano);
     }
 
     private void broadcastReport(String message) {
-        List<Member> members = repository.findAllMembers().stream()
-                .filter(Member::ativo)
-                .collect(Collectors.toList());
+        List<Member> members =
+                repository.findAllMembers().stream().filter(Member::ativo).collect(Collectors.toList());
         evolutionClient.sendTextMessageSeries(members, message);
     }
 
@@ -85,9 +86,8 @@ public class MonthlyReportService {
         int totalRehearsals = rehearsals.size();
         String monthName = DateUtils.capitalize(DateUtils.formatMonthName(mes, ano));
 
-        StringBuilder sb = new StringBuilder(String.format(
-                "📋 *Presença — %s (%d ensaios)*\n\n", monthName, totalRehearsals
-        ));
+        StringBuilder sb =
+                new StringBuilder(String.format("📋 *Presença — %s (%d ensaios)*\n\n", monthName, totalRehearsals));
 
         if (totalRehearsals == 0) {
             sb.append("Nenhum ensaio realizado neste mês.");
@@ -99,8 +99,13 @@ public class MonthlyReportService {
         for (PresenceScore score : scores) {
             double pct = (double) score.present / score.total * 100;
             String emoji = pct >= 70 ? "✅" : pct >= 50 ? "⚠️" : "❌";
-            sb.append(emoji).append(" ").append(score.name())
-                    .append(" — ").append(score.present).append("/").append(score.total)
+            sb.append(emoji)
+                    .append(" ")
+                    .append(score.name())
+                    .append(" — ")
+                    .append(score.present)
+                    .append("/")
+                    .append(score.total)
                     .append("\n");
         }
 
@@ -111,9 +116,8 @@ public class MonthlyReportService {
      * Presença de cada membro ativo nos ensaios informados, do mais presente ao menos presente.
      */
     private List<PresenceScore> calcularPresencas(List<Rehearsal> rehearsals) {
-        List<Member> members = repository.findAllMembers().stream()
-                .filter(Member::ativo)
-                .collect(Collectors.toList());
+        List<Member> members =
+                repository.findAllMembers().stream().filter(Member::ativo).collect(Collectors.toList());
 
         List<PresenceScore> scores = new ArrayList<>();
         for (Member member : members) {
@@ -144,8 +148,12 @@ public class MonthlyReportService {
         String[] medals = {"🥇", "🥈", "🥉"};
         for (int i = 0; i < Math.min(3, scores.size()); i++) {
             PresenceScore s = scores.get(i);
-            sb.append(medals[i]).append(" ").append(s.name())
-                    .append(" — ").append(s.present).append(" ensaios\n");
+            sb.append(medals[i])
+                    .append(" ")
+                    .append(s.name())
+                    .append(" — ")
+                    .append(s.present)
+                    .append(" ensaios\n");
         }
         sb.append("\nParabéns aos mais presentes! 👏");
 
@@ -155,9 +163,8 @@ public class MonthlyReportService {
     private void saveReport(int mes, int ano, Map<String, String> data) {
         try {
             String json = objectMapper.writeValueAsString(data);
-            repository.saveMonthlyReport(new MonthlyReport(
-                    PhoneUtils.generateId(), mes, ano, PhoneUtils.nowFormatted(), json
-            ));
+            repository.saveMonthlyReport(
+                    new MonthlyReport(PhoneUtils.generateId(), mes, ano, PhoneUtils.nowFormatted(), json));
         } catch (JsonProcessingException e) {
             log.error("Erro ao salvar relatório mensal: {}", e.getMessage());
         }
