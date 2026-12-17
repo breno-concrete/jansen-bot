@@ -23,6 +23,7 @@ orientam o agente; os gates abaixo **verificam** e falham sozinhos. Pesquisa e m
 | Qualidade do código novo (SonarQube Cloud) | — | job *Build*, se `SONAR_TOKEN` existir | quality gate do Sonar reprova |
 | Proteção de arquivos | hook `PreToolUse` do Claude Code | — | agente tenta editar segredo, migration antiga, gate ou teste travado |
 | Bugs na compilação (Error Prone) | `./mvnw compile` | jobs *Build* e *CodeQL* | erro padrão do Error Prone; também `EmptyCatch`, `FutureReturnValueIgnored` e `JavaTimeDefaultTimeZone` (use `DateUtils.ZONE_BR`) |
+| Nulos no `rehearsal` (NullAway + JSpecify) | `./mvnw compile` | jobs *Build* e *CodeQL* | valor que pode ser nulo usado sem checagem; só código de produção do pacote `rehearsal` |
 | Formatação (Spotless + palantir-java-format) | `./mvnw spotless:apply` | job *Build* | arquivo `.java` alterado em relação à `develop` fora do padrão (catraca: arquivos não tocados não são cobrados) |
 | Revisão por IA (consultiva) | — | workflow *Revisão por IA*, se `CLAUDE_CODE_OAUTH_TOKEN` existir | nunca bloqueia: só comenta no PR |
 | Merge sem CI verde | — | rulesets da `main` e da `develop` | PR sem os 8 checks obrigatórios verdes, push direto, force push |
@@ -69,6 +70,7 @@ A revisão **não** entra no ruleset: ela comenta, a decisão de merge continua 
 
 ## Ainda não adotado
 
-- **NullAway**: próximo passo, começando só pelo pacote `rehearsal`.
+- **NullAway no resto do código**: hoje só cobre `com.jansen.bot.rehearsal`. Para estender, some o pacote em
+  `-XepOpt:NullAway:AnnotatedPackages` no `pom.xml` e anote com `@Nullable` o que pode ser nulo por design.
 - Avisos do Error Prone que ainda não reprovam (aparecem no log do build): `StringCaseLocaleUsage`,
   `StringSplitter`, `UnusedVariable` (nos testes são os `@Mock` do `@InjectMocks`: falso positivo).

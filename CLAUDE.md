@@ -17,6 +17,8 @@ Configurados em `.claude/settings.json`; só o Breno altera esses arquivos.
   com teste falhando, corrija o código antes de encerrar.
 - `ArchitectureTest` (ArchUnit) transforma as regras de arquitetura deste arquivo em testes.
 - O pre-commit roda o gitleaks em todo commit. Nunca use `--no-verify`.
+- No pacote `rehearsal`, todo valor que pode ser nulo por design leva `@Nullable` (`org.jspecify.annotations`);
+  o NullAway reprova a compilação se um nulo for usado sem checagem. Não use `@SuppressWarnings("NullAway")`.
 - Depois de editar `.java`, rode `./mvnw spotless:apply` (o Spotless reprova arquivo alterado fora do padrão).
 - Antes de abrir PR rode `./mvnw verify` (cobertura, PMD, duplicação e SpotBugs e Spotless falham ali).
   O CI repete tudo e acrescenta PIT, Trivy, CodeQL e Sonar: veja `docs/QUALITY-GATES.md`.

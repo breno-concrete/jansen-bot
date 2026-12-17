@@ -1,7 +1,6 @@
 package com.jansen.bot.rehearsal.domain;
 
 import com.jansen.bot.util.PhoneUtils;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -11,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Aggregate root da votação de ensaio (data-model.md § Ensaio).
@@ -24,9 +24,16 @@ public class Ensaio {
     /** Antecedência do lembrete em relação ao fim do prazo (FR-008). */
     private static final Duration ANTECEDENCIA_LEMBRETE = Duration.ofHours(1);
 
-    public enum Status { VOTACAO_ABERTA, ENCERRADA }
+    public enum Status {
+        VOTACAO_ABERTA,
+        ENCERRADA
+    }
 
-    public enum DecisaoFinal { PENDENTE, CONFIRMADO, CANCELADO }
+    public enum DecisaoFinal {
+        PENDENTE,
+        CONFIRMADO,
+        CANCELADO
+    }
 
     /** Uma remarcação: novo dataHora + timestamp (data-model.md). */
     public record Remarcacao(String dataHora, Instant remarcadoEm) {}
@@ -39,15 +46,25 @@ public class Ensaio {
     private Instant prazoVotacaoEm;
     private Status status;
     /** Quando o lembrete de 1h antes do prazo foi enviado; null se ainda não foi (FR-008). */
-    private Instant lembreteEnviadoEm;
+    private @Nullable Instant lembreteEnviadoEm;
+
     private DecisaoFinal decisaoFinal;
     private final List<Remarcacao> historicoRemarcacoes = new ArrayList<>();
     /** Um voto por integrante (chave: integranteId); um novo voto substitui o anterior. */
     private final Map<String, Voto> votos = new LinkedHashMap<>();
 
-    private Ensaio(String id, TipoEnsaio tipo, String dataHora, String local, Instant criadoEm, Instant prazoVotacaoEm,
-                   Status status, DecisaoFinal decisaoFinal, List<Remarcacao> historicoRemarcacoes,
-                   List<Voto> votos, Instant lembreteEnviadoEm) {
+    private Ensaio(
+            String id,
+            TipoEnsaio tipo,
+            String dataHora,
+            String local,
+            Instant criadoEm,
+            Instant prazoVotacaoEm,
+            Status status,
+            DecisaoFinal decisaoFinal,
+            List<Remarcacao> historicoRemarcacoes,
+            List<Voto> votos,
+            @Nullable Instant lembreteEnviadoEm) {
         this.lembreteEnviadoEm = lembreteEnviadoEm;
         this.id = id;
         this.tipo = Objects.requireNonNull(tipo, "tipo do ensaio é obrigatório (FR-019)");
@@ -61,27 +78,72 @@ public class Ensaio {
         votos.forEach(voto -> this.votos.put(voto.integranteId(), voto));
     }
 
-    public static Ensaio criar(TipoEnsaio tipo, String dataHora, String local, Instant criadoEm) {
-        return new Ensaio(PhoneUtils.generateId(), tipo, dataHora, local != null ? local : "A definir", criadoEm,
-                criadoEm.plus(PRAZO_VOTACAO), Status.VOTACAO_ABERTA, DecisaoFinal.PENDENTE, List.of(),
-                List.of(), null);
+    public static Ensaio criar(TipoEnsaio tipo, String dataHora, @Nullable String local, Instant criadoEm) {
+        return new Ensaio(
+                PhoneUtils.generateId(),
+                tipo,
+                dataHora,
+                local != null ? local : "A definir",
+                criadoEm,
+                criadoEm.plus(PRAZO_VOTACAO),
+                Status.VOTACAO_ABERTA,
+                DecisaoFinal.PENDENTE,
+                List.of(),
+                List.of(),
+                null);
     }
 
     /** Reconstrói um Ensaio já existente (ex.: lido da persistência), sem aplicar regras de criação. */
-    public static Ensaio reconstituir(String id, TipoEnsaio tipo, String dataHora, String local, Instant criadoEm,
-                                      Instant prazoVotacaoEm, Status status, DecisaoFinal decisaoFinal,
-                                      List<Remarcacao> historicoRemarcacoes, List<Voto> votos) {
-        return reconstituir(id, tipo, dataHora, local, criadoEm, prazoVotacaoEm, status, decisaoFinal,
-                historicoRemarcacoes, votos, null);
+    public static Ensaio reconstituir(
+            String id,
+            TipoEnsaio tipo,
+            String dataHora,
+            String local,
+            Instant criadoEm,
+            Instant prazoVotacaoEm,
+            Status status,
+            DecisaoFinal decisaoFinal,
+            List<Remarcacao> historicoRemarcacoes,
+            List<Voto> votos) {
+        return reconstituir(
+                id,
+                tipo,
+                dataHora,
+                local,
+                criadoEm,
+                prazoVotacaoEm,
+                status,
+                decisaoFinal,
+                historicoRemarcacoes,
+                votos,
+                null);
     }
 
     /** Reconstrói um Ensaio já existente, incluindo quando o lembrete foi enviado (FR-008). */
-    public static Ensaio reconstituir(String id, TipoEnsaio tipo, String dataHora, String local, Instant criadoEm,
-                                      Instant prazoVotacaoEm, Status status, DecisaoFinal decisaoFinal,
-                                      List<Remarcacao> historicoRemarcacoes, List<Voto> votos,
-                                      Instant lembreteEnviadoEm) {
-        return new Ensaio(id, tipo, dataHora, local, criadoEm, prazoVotacaoEm, status, decisaoFinal,
-                historicoRemarcacoes, votos, lembreteEnviadoEm);
+    public static Ensaio reconstituir(
+            String id,
+            TipoEnsaio tipo,
+            String dataHora,
+            String local,
+            Instant criadoEm,
+            Instant prazoVotacaoEm,
+            Status status,
+            DecisaoFinal decisaoFinal,
+            List<Remarcacao> historicoRemarcacoes,
+            List<Voto> votos,
+            @Nullable Instant lembreteEnviadoEm) {
+        return new Ensaio(
+                id,
+                tipo,
+                dataHora,
+                local,
+                criadoEm,
+                prazoVotacaoEm,
+                status,
+                decisaoFinal,
+                historicoRemarcacoes,
+                votos,
+                lembreteEnviadoEm);
     }
 
     /**
@@ -124,12 +186,15 @@ public class Ensaio {
      * enviado. Devolve vazio fora da janela ou se o lembrete já saiu.
      */
     public List<String> registrarLembrete(Set<String> elegiveis, Instant agora) {
-        boolean naJanela = !agora.isBefore(prazoVotacaoEm.minus(ANTECEDENCIA_LEMBRETE)) && agora.isBefore(prazoVotacaoEm);
+        boolean naJanela =
+                !agora.isBefore(prazoVotacaoEm.minus(ANTECEDENCIA_LEMBRETE)) && agora.isBefore(prazoVotacaoEm);
         if (status == Status.ENCERRADA || lembreteEnviadoEm != null || !naJanela) {
             return List.of();
         }
         lembreteEnviadoEm = agora;
-        return elegiveis.stream().filter(elegivel -> !votos.containsKey(elegivel)).toList();
+        return elegiveis.stream()
+                .filter(elegivel -> !votos.containsKey(elegivel))
+                .toList();
     }
 
     /** FR-007, FR-009: no prazo, encerra e marca cada elegível sem voto como NAO_RESPONDEU. */
@@ -152,7 +217,12 @@ public class Ensaio {
         int confirmados = contarVotos(elegiveis, Voto.Escolha.SIM);
         int recusados = contarVotos(elegiveis, Voto.Escolha.NAO);
         int naoRespondeu = elegiveis.size() - confirmados - recusados;
-        return new RelatorioVotacao(id, elegiveis.size(), confirmados, recusados, naoRespondeu,
+        return new RelatorioVotacao(
+                id,
+                elegiveis.size(),
+                confirmados,
+                recusados,
+                naoRespondeu,
                 regra.abaixoDoQuorum(confirmados, elegiveis.size()));
     }
 
@@ -163,32 +233,54 @@ public class Ensaio {
                 .count();
     }
 
-    public String id() { return id; }
+    public String id() {
+        return id;
+    }
 
-    public TipoEnsaio tipo() { return tipo; }
+    public TipoEnsaio tipo() {
+        return tipo;
+    }
 
-    public String dataHora() { return dataHora; }
+    public String dataHora() {
+        return dataHora;
+    }
 
-    public String local() { return local; }
+    public String local() {
+        return local;
+    }
 
-    public Instant criadoEm() { return criadoEm; }
+    public Instant criadoEm() {
+        return criadoEm;
+    }
 
-    public Instant prazoVotacaoEm() { return prazoVotacaoEm; }
+    public Instant prazoVotacaoEm() {
+        return prazoVotacaoEm;
+    }
 
-    public Status status() { return status; }
+    public Status status() {
+        return status;
+    }
 
-    public Instant lembreteEnviadoEm() { return lembreteEnviadoEm; }
+    public @Nullable Instant lembreteEnviadoEm() {
+        return lembreteEnviadoEm;
+    }
 
-    public DecisaoFinal decisaoFinal() { return decisaoFinal; }
+    public DecisaoFinal decisaoFinal() {
+        return decisaoFinal;
+    }
 
-    public List<Remarcacao> historicoRemarcacoes() { return Collections.unmodifiableList(historicoRemarcacoes); }
+    public List<Remarcacao> historicoRemarcacoes() {
+        return Collections.unmodifiableList(historicoRemarcacoes);
+    }
 
-    public List<Voto> votos() { return List.copyOf(votos.values()); }
+    public List<Voto> votos() {
+        return List.copyOf(votos.values());
+    }
 
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if(!(o instanceof Ensaio other)) return false;
+        if (!(o instanceof Ensaio other)) return false;
         return id.equals(other.id);
     }
 
