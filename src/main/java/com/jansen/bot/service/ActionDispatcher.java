@@ -16,7 +16,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.Arrays;
-import java.util.Optional;
 
 /**
  * Interpreta a ação retornada pela Claude e executa a operação correspondente.
@@ -79,7 +78,7 @@ public class ActionDispatcher {
             // Broadcast e setlist
             case BotAction.BROADCAST -> handleBroadcast(memberPhone, dados, action);
             case BotAction.VER_SETLIST -> handleViewSetlist(dados, action);
-            case BotAction.ATUALIZAR_SETLIST -> handleUpdateSetlist(memberPhone, dados, action);
+            case BotAction.ATUALIZAR_SETLIST -> handleUpdateSetlist(memberPhone, dados);
 
             // Shows
             case BotAction.CADASTRO_SHOW -> handleShowRegistration(memberPhone, dados);
@@ -260,7 +259,7 @@ public class ActionDispatcher {
         return broadcastService.formatSetlist(rehearsalId);
     }
 
-    private String handleUpdateSetlist(String memberPhone, ClaudeAction.ActionData dados, ClaudeAction action) {
+    private String handleUpdateSetlist(String memberPhone, ClaudeAction.ActionData dados) {
         if (!isAdmin(memberPhone)) {
             return "Só admin pode editar a setlist 🎵";
         }
@@ -308,12 +307,5 @@ public class ActionDispatcher {
                 .map(PhoneUtils::normalize)
                 .anyMatch(normalized::equals)
                 || repository.findMemberByPhone(phone).map(Member::admin).orElse(false);
-    }
-
-    private void updateConversationState(String phone, String estado, String context) {
-        ConversationState state = new ConversationState(
-                phone, estado, "{\"rehearsalId\":\"" + context + "\"}", PhoneUtils.nowFormatted()
-        );
-        repository.saveConversationState(state);
     }
 }

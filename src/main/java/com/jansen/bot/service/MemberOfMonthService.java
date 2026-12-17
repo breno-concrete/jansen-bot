@@ -10,7 +10,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -151,8 +150,8 @@ public class MemberOfMonthService {
         String winnerName = repository.findMemberByPhone(winnerPhone)
                 .map(Member::nome).orElse("Membro");
 
-        String monthName = com.jansen.bot.util.DateUtils.capitalize(
-                com.jansen.bot.util.DateUtils.formatMonthName(mes, ano));
+        String monthName = DateUtils.capitalize(
+                DateUtils.formatMonthName(mes, ano));
 
         String announcement = String.format(
                 "🌟 *Membro do mês — %s*\n\nCom %d votos... *%s*! 🎉\n\nObrigado a todos que votaram!",
