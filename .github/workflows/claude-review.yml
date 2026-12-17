@@ -1,0 +1,66 @@
+name: Revisão por IA
+
+# Fase 5: revisor de IA que COMENTA, mas não aprova. Não é check obrigatório no ruleset:
+# vem da mesma família de modelos que escreveu o código e tende a ter os mesmos pontos cegos.
+# Só roda se existir o secret CLAUDE_CODE_OAUTH_TOKEN (gerado com `claude setup-token`).
+# Sem o secret, o job passa com um aviso. Ver docs/QUALITY-GATES.md.
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: Revisão por IA (consultiva)
+    if: github.event.pull_request.draft == false && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    env:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+    steps:
+      - name: Aviso se o token não estiver configurado
+        if: env.CLAUDE_CODE_OAUTH_TOKEN == ''
+        run: echo "::warning::Revisão por IA pulada (crie o secret CLAUDE_CODE_OAUTH_TOKEN para ativar)."
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
+        with:
+          fetch-depth: 1
+
+      - name: Claude revisa o PR
+        if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
+        continue-on-error: true # consultivo: uma falha da API nunca bloqueia o PR
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          claude_code_oauth_token: ${{ env.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Você é um revisor que NÃO escreveu este código. Responda em português do Brasil.
+            Leia AGENTS.md e CLAUDE.md antes. Foque, nesta ordem:
+
+            1. Rastreabilidade: cada regra de negócio nova está numa spec (specs/ ou specsPAST/)?
+               Comportamento sem spec deve ser apontado como [PENDENTE], não aceito.
+            2. Qualidade dos testes: leia o diff de testes ANTES do de produção. Aponte teste
+               apagado, @Disabled, asserção enfraquecida, teste sem assert ou que só repete a implementação.
+            3. Erros mascarados: catch vazio, catch (Exception e) genérico, exceção engolida sem causa.
+            4. Segurança: log injection (dado de usuário em log), segredo ou número de telefone no código,
+               ação administrativa sem checar o número admin do .env.
+            5. Gates: qualquer piso rebaixado (cobertura, PIT, PMD, SpotBugs, .trivyignore) é bloqueante.
+
+            Use comentários inline para problemas pontuais e um comentário geral curto no fim.
+            Não comente estilo de formatação: o Spotless já cobre.
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"

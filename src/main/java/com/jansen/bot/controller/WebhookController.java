@@ -29,8 +29,15 @@ public class WebhookController {
     public ResponseEntity<Void> handleEvolutionWebhook(@RequestBody EvolutionWebhookPayload payload) {
         log.debug("Webhook recebido: event={}", payload.event());
 
-        // Processa de forma assíncrona para responder rápido ao webhook
-        java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor().submit(() -> webhookService.processWebhook(payload));
+        // Processa de forma assíncrona para responder rápido ao webhook. A falha é registrada
+        // aqui: com submit() num executor, a exceção ficava presa no Future e sumia sem log.
+        Thread.startVirtualThread(() -> {
+            try {
+                webhookService.processWebhook(payload);
+            } catch (RuntimeException e) {
+                log.error("Falha ao processar webhook: event={}", payload.event(), e);
+            }
+        });
 
         return ResponseEntity.ok().build();
     }

@@ -1,5 +1,6 @@
 package com.jansen.bot.util;
 
+import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -40,12 +41,13 @@ public final class DateUtils {
         return LocalDateTime.now(ZONE_BR);
     }
 
+    @SuppressWarnings("EmptyCatch") // fallback intencional: tenta o próximo formato; nenhum casa -> null
     public static LocalDate parseDateFlexible(String dateStr) {
         if (dateStr == null || dateStr.isBlank()) {
             return null;
         }
         String trimmed = dateStr.trim();
-        for (DateTimeFormatter fmt : new DateTimeFormatter[]{DATE_ISO, DATE_BR, DATE_BR_SHORT}) {
+        for (DateTimeFormatter fmt : new DateTimeFormatter[] {DATE_ISO, DATE_BR, DATE_BR_SHORT}) {
             try {
                 if (fmt == DATE_BR_SHORT) {
                     return LocalDate.parse(trimmed + "/" + todayBrazil().getYear(), DATE_BR);
@@ -57,6 +59,7 @@ public final class DateUtils {
         return null;
     }
 
+    @SuppressWarnings("EmptyCatch") // entrada inválida do usuário -> null; quem chama trata o null
     public static LocalTime parseTime(String timeStr) {
         if (timeStr == null || timeStr.isBlank()) {
             return null;
@@ -69,7 +72,7 @@ public final class DateUtils {
             if (normalized.matches("\\d{1,2}")) {
                 return LocalTime.of(Integer.parseInt(normalized), 0);
             }
-        } catch (Exception ignored) {
+        } catch (DateTimeException | NumberFormatException ignored) {
         }
         return null;
     }
@@ -128,4 +131,3 @@ public final class DateUtils {
         return dataHora;
     }
 }
-

@@ -22,6 +22,11 @@ orientam o agente; os gates abaixo **verificam** e falham sozinhos. Pesquisa e m
 | SAST (CodeQL, `security-extended`) | — | workflow *CodeQL* | alerta de segurança no código |
 | Qualidade do código novo (SonarQube Cloud) | — | job *Build*, se `SONAR_TOKEN` existir | quality gate do Sonar reprova |
 | Proteção de arquivos | hook `PreToolUse` do Claude Code | — | agente tenta editar segredo, migration antiga, gate ou teste travado |
+| Bugs na compilação (Error Prone) | `./mvnw compile` | jobs *Build* e *CodeQL* | erro padrão do Error Prone; também `EmptyCatch`, `FutureReturnValueIgnored` e `JavaTimeDefaultTimeZone` (use `DateUtils.ZONE_BR`) |
+| Nulos no `rehearsal` (NullAway + JSpecify) | `./mvnw compile` | jobs *Build* e *CodeQL* | valor que pode ser nulo usado sem checagem; só código de produção do pacote `rehearsal` |
+| Formatação (Spotless + palantir-java-format) | `./mvnw spotless:apply` | job *Build* | arquivo `.java` alterado em relação à `develop` fora do padrão (catraca: arquivos não tocados não são cobrados) |
+| Revisão por IA (consultiva) | — | workflow *Revisão por IA*, se `CLAUDE_CODE_OAUTH_TOKEN` existir | nunca bloqueia: só comenta no PR |
+| Merge sem CI verde | — | rulesets da `main` e da `develop` | PR sem os 8 checks obrigatórios verdes, push direto, force push |
 
 Exceções aceitas ficam versionadas e com justificativa: `.trivyignore.yaml` (com data de validade),
 `.gitleaksignore` e `config/spotbugs/exclude.xml`.
@@ -53,3 +58,19 @@ Os pisos (`coverage.line.minimum` e `coverage.branch.minimum` no `pom.xml`) são
 
 Se a organização ou a chave do projeto no Sonar forem diferentes de `breno-concrete` e
 `breno-concrete_jansen-bot`, ajuste `sonar.organization` e `sonar.projectKey` no `pom.xml`.
+
+## Ativar a revisão por IA (uma vez)
+
+1. No terminal: `claude setup-token` (usa a sua assinatura do Claude, sem cobrança por API).
+2. GitHub → Settings → Secrets and variables → Actions → *New repository secret*:
+   nome `CLAUDE_CODE_OAUTH_TOKEN`, valor = token gerado.
+3. Instale o app do Claude no repositório (`/install-github-app` no Claude Code) se o workflow pedir.
+
+A revisão **não** entra no ruleset: ela comenta, a decisão de merge continua sendo dos checks e sua.
+
+## Ainda não adotado
+
+- **NullAway no resto do código**: hoje só cobre `com.jansen.bot.rehearsal`. Para estender, some o pacote em
+  `-XepOpt:NullAway:AnnotatedPackages` no `pom.xml` e anote com `@Nullable` o que pode ser nulo por design.
+- Avisos do Error Prone que ainda não reprovam (aparecem no log do build): `StringCaseLocaleUsage`,
+  `StringSplitter`, `UnusedVariable` (nos testes são os `@Mock` do `@InjectMocks`: falso positivo).
