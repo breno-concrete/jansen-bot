@@ -17,6 +17,10 @@ Configurados em `.claude/settings.json`; só o Breno altera esses arquivos.
   com teste falhando, corrija o código antes de encerrar.
 - `ArchitectureTest` (ArchUnit) transforma as regras de arquitetura deste arquivo em testes.
 - O pre-commit roda o gitleaks em todo commit. Nunca use `--no-verify`.
+- Antes de abrir PR rode `./mvnw verify` (cobertura, PMD, duplicação e SpotBugs falham ali).
+  O CI repete tudo e acrescenta PIT, Trivy, CodeQL e Sonar: veja `docs/QUALITY-GATES.md`.
+- Nunca enfraqueça um gate para passar (baixar piso de cobertura, excluir regra, `@Disabled`,
+  adicionar ignore). Se achar que uma regra está errada, pare e pergunte ao Breno.
 
 Fluxo de feature: escreva os testes a partir dos critérios de aceite da spec, o Breno revisa,
 os testes são commitados, cria-se `.claude/.lock-tests` e só então se implementa. Ao final, a trava é removida.
