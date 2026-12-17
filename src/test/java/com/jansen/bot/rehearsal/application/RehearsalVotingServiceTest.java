@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.jansen.bot.exception.DataHoraInvalidaException;
+import com.jansen.bot.exception.EnsaioDoMesmoTipoAbertoException;
 import com.jansen.bot.exception.EnsaioNaoEncontradoException;
 import com.jansen.bot.exception.NaoAutorizadoException;
 import com.jansen.bot.rehearsal.domain.Ensaio;
@@ -337,7 +338,8 @@ class RehearsalVotingServiceTest {
             "Quota do Sheets: o cadastro é consultado uma vez por tipo, mesmo com vários ensaios abertos do mesmo tipo")
     void registrarVoto_consultaOCadastroUmaVezPorTipo() {
         service.criarEnsaio(LIDER, TipoEnsaio.VOCAL, "2026-09-25 19:00", "Estúdio X");
-        service.criarEnsaio(LIDER, TipoEnsaio.VOCAL, "2026-09-26 19:00", "Estúdio Y");
+        // FR-027 impede criar o segundo; ele vem direto do repositório, como um dado antigo
+        repositorio.salvar(Ensaio.criar(TipoEnsaio.VOCAL, "2026-09-26 19:00", "Estúdio Y", AGORA));
         integrantes.consultas = 0;
 
         service.registrarVoto(MEMBRO, Voto.Escolha.SIM, null);
@@ -416,6 +418,14 @@ class RehearsalVotingServiceTest {
         @Override
         public Optional<Ensaio> buscarMaisRecente(TipoEnsaio tipo) {
             return salvos.stream()
+                    .filter(e -> tipo == null || e.tipo() == tipo)
+                    .max(Comparator.comparing(Ensaio::criadoEm));
+        }
+
+        @Override
+        public Optional<Ensaio> buscarMaisRecenteComDecisaoPendente(TipoEnsaio tipo) {
+            return salvos.stream()
+                    .filter(e -> e.decisaoFinal() == Ensaio.DecisaoFinal.PENDENTE)
                     .filter(e -> tipo == null || e.tipo() == tipo)
                     .max(Comparator.comparing(Ensaio::criadoEm));
         }
@@ -544,7 +554,8 @@ class RehearsalVotingServiceTest {
     @DisplayName("FR-007/FR-009/FR-010: com 24h, encerra, persiste e manda o relatório com quem não respondeu")
     void processarPrazos_vinteEQuatroHoras_encerraERelata() {
         Ensaio ensaio = service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "01/11/2026 17:30", "igreja");
-        service.registrarVoto(MEMBRO, Voto.Escolha.SIM, null);
+        // NAO: abaixo do quórum, para não haver o aviso de confirmado (FR-004) entre as mensagens a todos
+        service.registrarVoto(MEMBRO, Voto.Escolha.NAO, null);
         RehearsalVotingService depois = serviceEm(AGORA.plus(Duration.ofHours(24)));
 
         depois.processarPrazos();
@@ -562,7 +573,8 @@ class RehearsalVotingServiceTest {
     @DisplayName("Edge Case: ensaios abertos em paralelo têm prazos independentes")
     void processarPrazos_ensaiosEmParalelo_prazosIndependentes() {
         service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "01/11/2026 17:30", "igreja");
-        serviceEm(AGORA.plus(Duration.ofHours(6))).criarEnsaio(LIDER, TipoEnsaio.GERAL, "02/11/2026 17:30", "igreja");
+        // tipo diferente: FR-027 não deixa abrir dois do mesmo tipo
+        serviceEm(AGORA.plus(Duration.ofHours(6))).criarEnsaio(LIDER, TipoEnsaio.VOCAL, "02/11/2026 17:30", "igreja");
 
         serviceEm(AGORA.plus(Duration.ofHours(24))).processarPrazos();
 
@@ -729,6 +741,123 @@ class RehearsalVotingServiceTest {
     @DisplayName("T054: sem ensaio, não há resumo")
     void resumoDePresenca_semEnsaio() {
         assertTrue(service.resumoDePresenca(null).isEmpty());
+    }
+
+    // ---- T017: confirmação automática (FR-004) e bloqueio do mesmo tipo (FR-027) ----
+
+    private static final String AVISO_VOCAL_CONFIRMADO =
+            """
+            *Ensaio vocal confirmado*
+
+            Data e hora: 08/11/2026 19:00
+            Local: igreja
+
+            A votação atingiu 50% de confirmação: o ensaio vai acontecer.""";
+
+    @Test
+    @DisplayName(
+            "FR-004/T017: o último voto com 50% ou mais de sim confirma o ensaio e avisa os convocados sem a líder")
+    void ultimoVoto_noQuorum_confirmaEAvisaOsConvocados() {
+        Ensaio ensaio = service.criarEnsaio(LIDER, TipoEnsaio.VOCAL, "08/11/2026 19:00", "igreja");
+
+        service.registrarVoto(MEMBRO, Voto.Escolha.SIM, null);
+        service.registrarVoto(MEMBRO_2, Voto.Escolha.NAO, null);
+
+        Ensaio salvo = repositorio.buscarPorId(ensaio.id()).orElseThrow();
+        assertEquals(Ensaio.DecisaoFinal.CONFIRMADO, salvo.decisaoFinal());
+        assertEquals(1, notificacao.paraLider.size(), "a líder continua recebendo o relatório");
+        assertEquals(2, notificacao.paraTodos.size(), "o pedido inicial e o aviso de confirmado");
+        Notificacao aviso = notificacao.paraTodos.get(1);
+        assertEquals(List.of(MEMBRO, MEMBRO_2), aviso.telefones());
+        assertEquals(AVISO_VOCAL_CONFIRMADO, aviso.mensagem());
+    }
+
+    @Test
+    @DisplayName("FR-004/T017: o último voto abaixo de 50% deixa o ensaio PENDENTE, só com o relatório e a pergunta")
+    void ultimoVoto_abaixoDoQuorum_continuaPendenteSemAvisoDeConfirmado() {
+        Ensaio ensaio = service.criarEnsaio(LIDER, TipoEnsaio.VOCAL, "08/11/2026 19:00", "igreja");
+
+        service.registrarVoto(MEMBRO, Voto.Escolha.NAO, null);
+        service.registrarVoto(MEMBRO_2, Voto.Escolha.NAO, null);
+
+        Ensaio salvo = repositorio.buscarPorId(ensaio.id()).orElseThrow();
+        assertEquals(Ensaio.DecisaoFinal.PENDENTE, salvo.decisaoFinal());
+        assertEquals(Ensaio.Status.ENCERRADA, salvo.status());
+        assertEquals(1, notificacao.paraLider.size());
+        assertTrue(notificacao.paraLider.get(0).endsWith("O ensaio vai acontecer mesmo assim?"));
+        assertEquals(1, notificacao.paraTodos.size(), "só o pedido inicial, sem aviso de confirmado");
+    }
+
+    @Test
+    @DisplayName("FR-004/T017: por prazo com 50% ou mais de sim, confirma o ensaio e avisa os convocados sem a líder")
+    void processarPrazos_noQuorum_confirmaEAvisaOsConvocados() {
+        Ensaio ensaio = service.criarEnsaio(LIDER, TipoEnsaio.VOCAL, "08/11/2026 19:00", "igreja");
+        service.registrarVoto(MEMBRO, Voto.Escolha.SIM, null);
+
+        serviceEm(AGORA.plus(Duration.ofHours(24))).processarPrazos();
+
+        Ensaio salvo = repositorio.buscarPorId(ensaio.id()).orElseThrow();
+        assertEquals(Ensaio.DecisaoFinal.CONFIRMADO, salvo.decisaoFinal());
+        assertEquals(1, notificacao.paraLider.size());
+        assertEquals(2, notificacao.paraTodos.size(), "o pedido inicial e o aviso de confirmado");
+        Notificacao aviso = notificacao.paraTodos.get(1);
+        assertEquals(List.of(MEMBRO, MEMBRO_2), aviso.telefones());
+        assertEquals(AVISO_VOCAL_CONFIRMADO, aviso.mensagem());
+    }
+
+    @Test
+    @DisplayName("FR-004/T017: por prazo abaixo de 50%, o ensaio fica PENDENTE e só a líder recebe o relatório")
+    void processarPrazos_abaixoDoQuorum_continuaPendenteSemAvisoDeConfirmado() {
+        Ensaio ensaio = service.criarEnsaio(LIDER, TipoEnsaio.VOCAL, "08/11/2026 19:00", "igreja");
+
+        serviceEm(AGORA.plus(Duration.ofHours(24))).processarPrazos();
+
+        Ensaio salvo = repositorio.buscarPorId(ensaio.id()).orElseThrow();
+        assertEquals(Ensaio.DecisaoFinal.PENDENTE, salvo.decisaoFinal());
+        assertEquals(Ensaio.Status.ENCERRADA, salvo.status());
+        assertEquals(1, notificacao.paraLider.size());
+        assertTrue(notificacao.paraLider.get(0).endsWith("O ensaio vai acontecer mesmo assim?"));
+        assertEquals(1, notificacao.paraTodos.size(), "só o pedido inicial, sem aviso de confirmado");
+    }
+
+    @Test
+    @DisplayName(
+            "FR-027/T017: com outro ensaio do mesmo tipo em votação, criarEnsaio é bloqueado e não salva nem envia")
+    void criarEnsaio_mesmoTipoComVotacaoAberta_bloqueiaSemSalvarNemEnviar() {
+        service.criarEnsaio(LIDER, TipoEnsaio.VOCAL, "08/11/2026 19:00", "igreja");
+
+        EnsaioDoMesmoTipoAbertoException erro = assertThrows(
+                EnsaioDoMesmoTipoAbertoException.class,
+                () -> service.criarEnsaio(LIDER, TipoEnsaio.VOCAL, "15/11/2026 19:00", "estúdio"));
+
+        assertEquals("08/11/2026 19:00", erro.dataHora());
+        assertEquals(1, repositorio.salvos.size(), "só o primeiro ensaio foi salvo");
+        assertEquals(1, notificacao.paraTodos.size(), "só o pedido do primeiro ensaio foi enviado");
+    }
+
+    @Test
+    @DisplayName("FR-027/T017: ensaio de outro tipo com votação aberta não bloqueia, cria normalmente")
+    void criarEnsaio_tipoDiferenteComVotacaoAberta_criaNormalmente() {
+        service.criarEnsaio(LIDER, TipoEnsaio.VOCAL, "08/11/2026 19:00", "igreja");
+
+        Ensaio criado = service.criarEnsaio(LIDER, TipoEnsaio.INSTRUMENTAL, "09/11/2026 19:00", "estúdio");
+
+        assertEquals(TipoEnsaio.INSTRUMENTAL, criado.tipo());
+        assertEquals(2, repositorio.salvos.size());
+        assertEquals(2, notificacao.paraTodos.size());
+    }
+
+    @Test
+    @DisplayName("FR-027/T017: com a votação do mesmo tipo já encerrada, criarEnsaio cria normalmente")
+    void criarEnsaio_mesmoTipoComVotacaoEncerrada_criaNormalmente() {
+        service.criarEnsaio(LIDER, TipoEnsaio.VOCAL, "08/11/2026 19:00", "igreja");
+        service.registrarVoto(MEMBRO, Voto.Escolha.SIM, null);
+        service.registrarVoto(MEMBRO_2, Voto.Escolha.SIM, null);
+
+        Ensaio criado = service.criarEnsaio(LIDER, TipoEnsaio.VOCAL, "15/11/2026 19:00", "igreja");
+
+        assertEquals("15/11/2026 19:00", criado.dataHora());
+        assertEquals(2, repositorio.salvos.size());
     }
 
     record Notificacao(List<String> telefones, String mensagem) {}

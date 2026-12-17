@@ -284,4 +284,40 @@ class PostgresRehearsalAdapterTest {
         assertTrue(lido.votos().get(1).aguardandoMotivo());
         assertEquals(List.of(presenca), lido.presencas());
     }
+
+    @Test
+    @DisplayName("T021: busca o mais recente com decisão PENDENTE, filtra por tipo e ignora CONFIRMADO/CANCELADO")
+    void buscaOMaisRecenteComDecisaoPendente() {
+        assertTrue(adapter.buscarMaisRecenteComDecisaoPendente(null).isEmpty());
+
+        Ensaio vocalAntigo = Ensaio.criar(TipoEnsaio.VOCAL, "2026-09-25 19:00", "Estúdio X", CRIADO_EM);
+        Ensaio geralPendente =
+                Ensaio.criar(TipoEnsaio.GERAL, "2026-09-26 19:00", "Estúdio X", CRIADO_EM.plusSeconds(60));
+        Ensaio vocalConfirmado =
+                Ensaio.criar(TipoEnsaio.VOCAL, "2026-09-27 19:00", "Estúdio X", CRIADO_EM.plusSeconds(120));
+        Ensaio geralCancelado =
+                Ensaio.criar(TipoEnsaio.GERAL, "2026-09-28 19:00", "Estúdio X", CRIADO_EM.plusSeconds(180));
+        vocalConfirmado.decidir(true);
+        geralCancelado.cancelar();
+        adapter.salvar(vocalAntigo);
+        adapter.salvar(geralPendente);
+        adapter.salvar(vocalConfirmado);
+        adapter.salvar(geralCancelado);
+
+        assertEquals(
+                geralPendente.id(),
+                adapter.buscarMaisRecenteComDecisaoPendente(null).orElseThrow().id());
+        assertEquals(
+                vocalAntigo.id(),
+                adapter.buscarMaisRecenteComDecisaoPendente(TipoEnsaio.VOCAL)
+                        .orElseThrow()
+                        .id());
+        assertEquals(
+                geralPendente.id(),
+                adapter.buscarMaisRecenteComDecisaoPendente(TipoEnsaio.GERAL)
+                        .orElseThrow()
+                        .id());
+        assertTrue(adapter.buscarMaisRecenteComDecisaoPendente(TipoEnsaio.INSTRUMENTAL)
+                .isEmpty());
+    }
 }

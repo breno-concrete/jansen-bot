@@ -592,4 +592,138 @@ class EnsaioTest {
         assertEquals(lembrete2, ensaio.lembrete2hEnviadoEm());
         assertEquals(List.of(presenca), ensaio.presencas());
     }
+
+    // ---- T015: decisão final do ensaio (FR-004, FR-005) ----
+
+    private static Ensaio ensaioCom(Ensaio.Status status, Ensaio.DecisaoFinal decisao) {
+        return Ensaio.reconstituicao(
+                        "id-dec",
+                        TipoEnsaio.VOCAL,
+                        "08/11/2026 19:00",
+                        "igreja",
+                        CRIADO_EM,
+                        CRIADO_EM.plus(Duration.ofHours(24)),
+                        status,
+                        decisao)
+                .build();
+    }
+
+    private static RelatorioVotacao relatorio(int confirmados, int total, boolean abaixoDoQuorum) {
+        return new RelatorioVotacao("id-dec", total, confirmados, total - confirmados, 0, abaixoDoQuorum);
+    }
+
+    @Test
+    @DisplayName("FR-004/T015: com 50% ou mais de sim, confirmarSeAtingiuQuorum confirma o ensaio pendente")
+    void confirmarSeAtingiuQuorum_noQuorum_confirma() {
+        Ensaio ensaio = ensaioCom(Ensaio.Status.ENCERRADA, Ensaio.DecisaoFinal.PENDENTE);
+
+        assertTrue(ensaio.confirmarSeAtingiuQuorum(relatorio(1, 2, false)));
+
+        assertEquals(Ensaio.DecisaoFinal.CONFIRMADO, ensaio.decisaoFinal());
+    }
+
+    @Test
+    @DisplayName("FR-004/T015: abaixo de 50%, confirmarSeAtingiuQuorum não muda nada e o ensaio segue pendente")
+    void confirmarSeAtingiuQuorum_abaixoDoQuorum_continuaPendente() {
+        Ensaio ensaio = ensaioCom(Ensaio.Status.ENCERRADA, Ensaio.DecisaoFinal.PENDENTE);
+
+        assertFalse(ensaio.confirmarSeAtingiuQuorum(relatorio(0, 2, true)));
+
+        assertEquals(Ensaio.DecisaoFinal.PENDENTE, ensaio.decisaoFinal());
+    }
+
+    @Test
+    @DisplayName("FR-004/T015: confirmarSeAtingiuQuorum não mexe em ensaio já CONFIRMADO, CANCELADO ou REALIZADO")
+    void confirmarSeAtingiuQuorum_decisaoJaTomada_naoMuda() {
+        for (Ensaio.DecisaoFinal decisao :
+                List.of(Ensaio.DecisaoFinal.CONFIRMADO, Ensaio.DecisaoFinal.CANCELADO, Ensaio.DecisaoFinal.REALIZADO)) {
+            Ensaio ensaio = ensaioCom(Ensaio.Status.ENCERRADA, decisao);
+
+            assertFalse(ensaio.confirmarSeAtingiuQuorum(relatorio(2, 2, false)), decisao.name());
+
+            assertEquals(decisao, ensaio.decisaoFinal());
+        }
+    }
+
+    @Test
+    @DisplayName("FR-005/T015: decidir(true) confirma o ensaio pendente e devolve true")
+    void decidir_vaiTer_confirma() {
+        Ensaio ensaio = ensaioCom(Ensaio.Status.ENCERRADA, Ensaio.DecisaoFinal.PENDENTE);
+
+        assertTrue(ensaio.decidir(true));
+
+        assertEquals(Ensaio.DecisaoFinal.CONFIRMADO, ensaio.decisaoFinal());
+    }
+
+    @Test
+    @DisplayName("FR-005/T015: decidir(false) cancela o ensaio pendente e fecha a votação")
+    void decidir_naoVaiTer_cancelaEFechaAVotacao() {
+        Ensaio ensaio = ensaioCom(Ensaio.Status.VOTACAO_ABERTA, Ensaio.DecisaoFinal.PENDENTE);
+
+        assertTrue(ensaio.decidir(false));
+
+        assertEquals(Ensaio.DecisaoFinal.CANCELADO, ensaio.decisaoFinal());
+        assertEquals(Ensaio.Status.ENCERRADA, ensaio.status());
+    }
+
+    @Test
+    @DisplayName("FR-005/T015: decidir sobre ensaio CANCELADO ou REALIZADO não muda nada e devolve false")
+    void decidir_ensaioFinal_naoMudaNada() {
+        for (Ensaio.DecisaoFinal decisao : List.of(Ensaio.DecisaoFinal.CANCELADO, Ensaio.DecisaoFinal.REALIZADO)) {
+            for (boolean vaiTer : new boolean[] {true, false}) {
+                Ensaio ensaio = ensaioCom(Ensaio.Status.ENCERRADA, decisao);
+
+                assertFalse(ensaio.decidir(vaiTer), decisao + " vaiTer=" + vaiTer);
+
+                assertEquals(decisao, ensaio.decisaoFinal());
+                assertEquals(Ensaio.Status.ENCERRADA, ensaio.status());
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("FR-004/T015: em ensaio CONFIRMADO, decidir(true) não muda nada e devolve false")
+    void decidir_confirmadoComVaiTer_naoMuda() {
+        Ensaio ensaio = ensaioCom(Ensaio.Status.ENCERRADA, Ensaio.DecisaoFinal.CONFIRMADO);
+
+        assertFalse(ensaio.decidir(true));
+
+        assertEquals(Ensaio.DecisaoFinal.CONFIRMADO, ensaio.decisaoFinal());
+    }
+
+    @Test
+    @DisplayName("FR-004/T015: a líder pode cancelar um ensaio já CONFIRMADO com decidir(false)")
+    void decidir_confirmadoComNaoVaiTer_cancela() {
+        Ensaio ensaio = ensaioCom(Ensaio.Status.ENCERRADA, Ensaio.DecisaoFinal.CONFIRMADO);
+
+        assertTrue(ensaio.decidir(false));
+
+        assertEquals(Ensaio.DecisaoFinal.CANCELADO, ensaio.decisaoFinal());
+        assertEquals(Ensaio.Status.ENCERRADA, ensaio.status());
+    }
+
+    @Test
+    @DisplayName("FR-004/T015: cancelar muda PENDENTE ou CONFIRMADO para CANCELADO e fecha a votação")
+    void cancelar_pendenteOuConfirmado_cancelaEFechaAVotacao() {
+        for (Ensaio.DecisaoFinal decisao : List.of(Ensaio.DecisaoFinal.PENDENTE, Ensaio.DecisaoFinal.CONFIRMADO)) {
+            Ensaio ensaio = ensaioCom(Ensaio.Status.VOTACAO_ABERTA, decisao);
+
+            assertTrue(ensaio.cancelar(), decisao.name());
+
+            assertEquals(Ensaio.DecisaoFinal.CANCELADO, ensaio.decisaoFinal());
+            assertEquals(Ensaio.Status.ENCERRADA, ensaio.status());
+        }
+    }
+
+    @Test
+    @DisplayName("FR-004/T015: cancelar sobre ensaio CANCELADO ou REALIZADO não muda nada e devolve false")
+    void cancelar_ensaioFinal_naoMudaNada() {
+        for (Ensaio.DecisaoFinal decisao : List.of(Ensaio.DecisaoFinal.CANCELADO, Ensaio.DecisaoFinal.REALIZADO)) {
+            Ensaio ensaio = ensaioCom(Ensaio.Status.ENCERRADA, decisao);
+
+            assertFalse(ensaio.cancelar(), decisao.name());
+
+            assertEquals(decisao, ensaio.decisaoFinal());
+        }
+    }
 }
