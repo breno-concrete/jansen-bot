@@ -147,26 +147,31 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Dependências do pom.xml + Dockerfile/compose: falha em HIGH/CRITICAL com correção disponível
-      - name: Repositório (dependências e configuração)
+      # Configuração (Dockerfile): falha em HIGH/CRITICAL.
+      # As dependências não são varridas pelo pom.xml: para resolver as transitivas o Trivy baixa
+      # POMs do Maven Central, que responde 429 (rate limit) para os runners do GitHub.
+      - name: Configuração (Dockerfile)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: v0.77.0 # a v0.36.0 da action instala a v0.70.0, sem binários publicados
-          scan-type: fs
+          scan-type: config
           scan-ref: .
-          scanners: vuln,misconfig
           severity: HIGH,CRITICAL
-          ignore-unfixed: true
           trivyignores: .trivyignore.yaml
           exit-code: '1'
           format: table
 
       - name: Build da imagem Docker
+        id: build
         run: docker build -t jansen-bot:ci .
 
-      # Imagem final: pacotes do sistema (Alpine/JRE) e o jar com todas as dependências
+      # Imagem final: pacotes do sistema (Alpine/JRE) e o jar com todas as dependências já resolvidas.
+      # Modo offline: identifica as bibliotecas pelo pom.properties de cada jar, sem consultar o
+      # Maven Central (equivalente à varredura do pom: mesmas 113 bibliotecas e mesmos achados).
       - name: Imagem Docker
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_OFFLINE_SCAN: 'true'
         with:
           version: v0.77.0 # a v0.36.0 da action instala a v0.70.0, sem binários publicados
           scan-type: image
@@ -180,8 +185,10 @@ jobs:
 
       # Mesma varredura em SARIF, para aparecer na aba Security do GitHub (não bloqueia)
       - name: Imagem Docker (SARIF)
-        if: always()
+        if: always() && steps.build.outcome == 'success'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_OFFLINE_SCAN: 'true'
         with:
           version: v0.77.0 # a v0.36.0 da action instala a v0.70.0, sem binários publicados
           scan-type: image

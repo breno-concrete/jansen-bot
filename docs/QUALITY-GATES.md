@@ -17,7 +17,7 @@ orientam o agente; os gates abaixo **verificam** e falham sozinhos. Pesquisa e m
 | Mutation testing (PIT) | comando abaixo | job *Mutation testing* | menos de 90% dos mutantes mortos |
 | Testes desativados/removidos | — | job *Guarda dos testes* (PR) | PR adiciona `@Disabled` ou remove mais testes do que adiciona |
 | Segredos (gitleaks) | pre-commit | job *Segredos* | segredo em qualquer commit do histórico |
-| Vulnerabilidades e config (Trivy) | `trivy fs ...` | job *Trivy* | CVE HIGH/CRITICAL com correção, no pom ou na imagem Docker; Dockerfile inseguro |
+| Vulnerabilidades e config (Trivy) | `trivy fs ...` | job *Trivy* | CVE HIGH/CRITICAL com correção na imagem Docker (sistema + jar com todas as dependências); Dockerfile inseguro |
 | Dependência nova vulnerável | — | job *Revisão de dependências* (PR) | dependência nova com CVE HIGH+ ou licença GPL/AGPL |
 | SAST (CodeQL, `security-extended`) | — | workflow *CodeQL* | alerta de segurança no código |
 | Qualidade do código novo (SonarQube Cloud) | — | job *Build*, se `SONAR_TOKEN` existir | quality gate do Sonar reprova |
