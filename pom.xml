@@ -39,6 +39,8 @@
         <pitest.version>1.31.0</pitest.version>
         <pitest-junit5.version>1.2.3</pitest-junit5.version>
         <sonar-plugin.version>5.9.0.7382</sonar-plugin.version>
+        <spotless.version>3.12.0</spotless.version>
+        <palantir-java-format.version>2.68.0</palantir-java-format.version>
         <!-- Catraca de cobertura: piso = nível medido em 2026-12 (linhas 34%, branches 27%).
              Suba os números quando a cobertura subir; nunca desça. Código novo: 80% no Sonar. -->
         <coverage.line.minimum>0.33</coverage.line.minimum>
@@ -182,6 +184,34 @@
                         </exclude>
                     </excludes>
                 </configuration>
+            </plugin>
+
+            <!-- Formatação (Fase 4). Catraca: só cobra os arquivos alterados em relação à develop,
+                 para não gerar um diff gigante de reformatação. Corrigir: ./mvnw spotless:apply -->
+            <plugin>
+                <groupId>com.diffplug.spotless</groupId>
+                <artifactId>spotless-maven-plugin</artifactId>
+                <version>${spotless.version}</version>
+                <configuration>
+                    <ratchetFrom>origin/develop</ratchetFrom>
+                    <java>
+                        <palantirJavaFormat>
+                            <version>${palantir-java-format.version}</version>
+                        </palantirJavaFormat>
+                        <removeUnusedImports/>
+                        <trimTrailingWhitespace/>
+                        <endWithNewline/>
+                    </java>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>spotless-check</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
 
             <!-- Cobertura de testes: relatório + catraca (falha no mvn verify) -->
