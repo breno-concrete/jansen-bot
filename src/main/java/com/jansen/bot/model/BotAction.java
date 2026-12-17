@@ -11,6 +11,8 @@ public final class BotAction {
     public static final String RESPONDER = "RESPONDER";
     public static final String AGENDAR_ENSAIO = "AGENDAR_ENSAIO";
     public static final String REMARCAR_ENSAIO = "REMARCAR_ENSAIO";
+    public static final String CONFIRMAR_ENSAIO = "CONFIRMAR_ENSAIO";
+    public static final String CANCELAR_ENSAIO = "CANCELAR_ENSAIO";
     public static final String CONFIRMAR_PRESENCA = "CONFIRMAR_PRESENCA";
     public static final String NEGAR_PRESENCA = "NEGAR_PRESENCA";
     public static final String STATUS_PRESENCA = "STATUS_PRESENCA";

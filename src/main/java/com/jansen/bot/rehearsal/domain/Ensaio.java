@@ -312,6 +312,40 @@ public class Ensaio {
         return true;
     }
 
+    /** FR-004: no encerramento da votação, 50% ou mais de "sim" confirma o ensaio ainda pendente. */
+    public boolean confirmarSeAtingiuQuorum(RelatorioVotacao relatorio) {
+        if (decisaoFinal != DecisaoFinal.PENDENTE || relatorio.abaixoDoQuorum()) {
+            return false;
+        }
+        decisaoFinal = DecisaoFinal.CONFIRMADO;
+        return true;
+    }
+
+    /**
+     * FR-001–FR-003: resposta da líder. "Vai ter" confirma um ensaio pendente; "não vai ter" cancela um
+     * pendente ou confirmado (FR-004: ela pode cancelar depois). Devolve {@code true} só quando muda.
+     */
+    public boolean decidir(boolean vaiTer) {
+        if (!vaiTer) {
+            return cancelar();
+        }
+        if (decisaoFinal != DecisaoFinal.PENDENTE) {
+            return false;
+        }
+        decisaoFinal = DecisaoFinal.CONFIRMADO;
+        return true;
+    }
+
+    /** FR-019: cancela um ensaio pendente ou confirmado e fecha a votação; CANCELADO e REALIZADO são finais. */
+    public boolean cancelar() {
+        if (decisaoFinal == DecisaoFinal.CANCELADO || decisaoFinal == DecisaoFinal.REALIZADO) {
+            return false;
+        }
+        decisaoFinal = DecisaoFinal.CANCELADO;
+        status = Status.ENCERRADA;
+        return true;
+    }
+
     /**
      * FR-010/FR-018: contagens só sobre os elegíveis do cadastro vigente. Elegível sem voto conta
      * como "não respondeu"; voto de quem saiu do cadastro fica de fora.

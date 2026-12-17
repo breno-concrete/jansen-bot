@@ -84,20 +84,20 @@ encerrar com ≥ 50% e conferir confirmação automática.
 
 ### Tests
 
-- [ ] T015 [P] [US1] Em `test/rehearsal/domain/EnsaioTest.java`: `confirmarSeAtingiuQuorum` (≥ 50% → `CONFIRMADO`; < 50% → continua `PENDENTE`); `decidir(true)` → `CONFIRMADO`; `decidir(false)` → `CANCELADO`; decidir sobre `CANCELADO`/`REALIZADO` não muda nada e devolve `false`.
-- [ ] T016 [P] [US1] Criar `test/rehearsal/application/RehearsalLifecycleServiceTest.java` (fakes das portas, como o `RehearsalVotingServiceTest`): "vai ter" confirma e avisa os convocados sem a líder, com data e hora; "não vai ter" cancela e avisa; não líder → `NaoAutorizadoException` e ensaio inalterado; escolhe o mais recente com decisão pendente (ou do tipo informado); ensaio já final → resposta "já está encerrado".
-- [ ] T017 [P] [US1] Em `test/rehearsal/application/RehearsalVotingServiceTest.java`: votação que encerra (todos votaram e por prazo) com ≥ 50% → `CONFIRMADO` + aviso de confirmado aos convocados; < 50% → `PENDENTE`, só relatório com a pergunta. FR-027: `criarEnsaio` com outro do mesmo tipo em votação → `EnsaioDoMesmoTipoAbertoException` (com data/hora do aberto), nada salvo nem enviado; tipo diferente → cria normalmente.
-- [ ] T018 [P] [US1] Criar `test/service/ActionDispatcherDecisaoEnsaioTest.java`: `CONFIRMAR_ENSAIO` e `CANCELAR_ENSAIO` vão para o `RehearsalLifecycleService`; não líder recebe recusa; `AGENDAR_ENSAIO` bloqueado pelo FR-027 responde com o aviso.
-- [ ] T019 [US1] **Gate**: Breno revisa T015–T018 e os textos (ensaio mantido, ensaio confirmado, ensaio cancelado, bloqueio FR-027); commit; `.claude/.lock-tests`.
+- [x] T015 [P] [US1] Em `test/rehearsal/domain/EnsaioTest.java`: `confirmarSeAtingiuQuorum` (≥ 50% → `CONFIRMADO`; < 50% → continua `PENDENTE`); `decidir(true)` → `CONFIRMADO`; `decidir(false)` → `CANCELADO`; decidir sobre `CANCELADO`/`REALIZADO` não muda nada e devolve `false`.
+- [x] T016 [P] [US1] Criar `test/rehearsal/application/RehearsalLifecycleServiceTest.java` (fakes das portas, como o `RehearsalVotingServiceTest`): "vai ter" confirma e avisa os convocados sem a líder, com data e hora; "não vai ter" cancela e avisa; não líder → `NaoAutorizadoException` e ensaio inalterado; escolhe o mais recente com decisão pendente (ou do tipo informado); ensaio já final → resposta "já está encerrado".
+- [x] T017 [P] [US1] Em `test/rehearsal/application/RehearsalVotingServiceTest.java`: votação que encerra (todos votaram e por prazo) com ≥ 50% → `CONFIRMADO` + aviso de confirmado aos convocados; < 50% → `PENDENTE`, só relatório com a pergunta. FR-027: `criarEnsaio` com outro do mesmo tipo em votação → `EnsaioDoMesmoTipoAbertoException` (com data/hora do aberto), nada salvo nem enviado; tipo diferente → cria normalmente.
+- [x] T018 [P] [US1] Criar `test/service/ActionDispatcherDecisaoEnsaioTest.java`: `CONFIRMAR_ENSAIO` e `CANCELAR_ENSAIO` vão para o `RehearsalLifecycleService`; não líder recebe recusa; `AGENDAR_ENSAIO` bloqueado pelo FR-027 responde com o aviso.
+- [x] T019 [US1] **Gate**: o Claude revisa T015–T018 e o Breno revisa os textos (ensaio mantido, confirmado, cancelado, bloqueio FR-027) no PR; commit; `.claude/.lock-tests`.
 
 ### Implementation
 
-- [ ] T020 [US1] Em `main/rehearsal/domain/Ensaio.java`: `confirmarSeAtingiuQuorum(RelatorioVotacao)`, `decidir(boolean)`, `cancelar(Instant)` (cancelar também fecha a votação: `status = ENCERRADA`).
-- [ ] T021 [US1] Em `main/rehearsal/ports/RehearsalRepositoryPort.java`: `buscarMaisRecenteComDecisaoPendente(@Nullable TipoEnsaio)`; implementar em `PostgresRehearsalAdapter` e `EnsaioJpaRepository`.
-- [ ] T022 [US1] Criar `main/rehearsal/application/RehearsalLifecycleService.java` (sem anotação Spring) com `decidir(...)` e registrar o bean em `main/config/RehearsalVotingConfig.java`.
-- [ ] T023 [US1] Em `main/rehearsal/application/RehearsalVotingService.java`: confirmação automática ao encerrar (`confirmarEEncerrarSeTodosVotaram` e `processarPrazo`) e FR-027 em `criarEnsaio`; criar `main/exception/EnsaioDoMesmoTipoAbertoException.java`.
-- [ ] T024 [US1] `main/model/BotAction.java` (+ `CONFIRMAR_ENSAIO`, `CANCELAR_ENSAIO`), `src/main/resources/system-prompt.txt` (quando usar cada uma; `tipo_ensaio` só se a líder disser) e handlers em `main/service/ActionDispatcher.java`.
-- [ ] T025 [US1] Remover lock, `./mvnw spotless:apply`, `./mvnw test` verde.
+- [x] T020 [US1] Em `main/rehearsal/domain/Ensaio.java`: `confirmarSeAtingiuQuorum(RelatorioVotacao)`, `decidir(boolean)`, `cancelar(Instant)` (cancelar também fecha a votação: `status = ENCERRADA`). Nota: `cancelar()` ficou sem `Instant` (não há campo `canceladoEm`); "não vai ter" age só no pendente, cancelar um confirmado fica para a US6.
+- [x] T021 [US1] Em `main/rehearsal/ports/RehearsalRepositoryPort.java`: `buscarMaisRecenteComDecisaoPendente(@Nullable TipoEnsaio)`; implementar em `PostgresRehearsalAdapter` e `EnsaioJpaRepository`.
+- [x] T022 [US1] Criar `main/rehearsal/application/RehearsalLifecycleService.java` (sem anotação Spring) com `decidir(...)` e registrar o bean em `main/config/RehearsalVotingConfig.java`.
+- [x] T023 [US1] Em `main/rehearsal/application/RehearsalVotingService.java`: confirmação automática ao encerrar (`confirmarEEncerrarSeTodosVotaram` e `processarPrazo`) e FR-027 em `criarEnsaio`; criar `main/exception/EnsaioDoMesmoTipoAbertoException.java`.
+- [x] T024 [US1] `main/model/BotAction.java` (+ `CONFIRMAR_ENSAIO`, `CANCELAR_ENSAIO`), `src/main/resources/system-prompt.txt` (quando usar cada uma; `tipo_ensaio` só se a líder disser) e handlers em `main/service/ActionDispatcher.java`.
+- [x] T025 [US1] Remover lock, `./mvnw spotless:apply`, `./mvnw test` verde.
 
 **Checkpoint**: a banda sempre fica sabendo se o ensaio vai acontecer.
 

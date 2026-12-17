@@ -2,10 +2,9 @@ package com.jansen.bot.rehearsal.adapters.out.persistence;
 
 import com.jansen.bot.rehearsal.domain.Ensaio;
 import com.jansen.bot.rehearsal.domain.TipoEnsaio;
-import org.springframework.data.jpa.repository.JpaRepository;
-
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
 
 interface EnsaioJpaRepository extends JpaRepository<EnsaioJpaEntity, String> {
 
@@ -14,4 +13,9 @@ interface EnsaioJpaRepository extends JpaRepository<EnsaioJpaEntity, String> {
     Optional<EnsaioJpaEntity> findFirstByOrderByCriadoEmDesc();
 
     Optional<EnsaioJpaEntity> findFirstByTipoOrderByCriadoEmDesc(TipoEnsaio tipo);
+
+    Optional<EnsaioJpaEntity> findFirstByDecisaoFinalOrderByCriadoEmDesc(Ensaio.DecisaoFinal decisaoFinal);
+
+    Optional<EnsaioJpaEntity> findFirstByTipoAndDecisaoFinalOrderByCriadoEmDesc(
+            TipoEnsaio tipo, Ensaio.DecisaoFinal decisaoFinal);
 }

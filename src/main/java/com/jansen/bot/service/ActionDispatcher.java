@@ -3,9 +3,11 @@ package com.jansen.bot.service;
 import com.jansen.bot.client.EvolutionClient;
 import com.jansen.bot.config.AppProperties;
 import com.jansen.bot.exception.DataHoraInvalidaException;
+import com.jansen.bot.exception.EnsaioDoMesmoTipoAbertoException;
 import com.jansen.bot.exception.EnsaioNaoEncontradoException;
 import com.jansen.bot.exception.NaoAutorizadoException;
 import com.jansen.bot.model.*;
+import com.jansen.bot.rehearsal.application.RehearsalLifecycleService;
 import com.jansen.bot.rehearsal.application.RehearsalVotingService;
 import com.jansen.bot.rehearsal.domain.Ensaio;
 import com.jansen.bot.rehearsal.domain.TipoEnsaio;
@@ -35,6 +37,7 @@ public class ActionDispatcher {
     private final MusicSuggestionService musicSuggestionService;
     private final RehearsalCounterService rehearsalCounterService;
     private final RehearsalVotingService votacao;
+    private final RehearsalLifecycleService ciclo;
 
     public ActionDispatcher(
             BroadcastService broadcastService,
@@ -46,7 +49,8 @@ public class ActionDispatcher {
             MemberOfMonthService memberOfMonthService,
             MusicSuggestionService musicSuggestionService,
             RehearsalCounterService rehearsalCounterService,
-            RehearsalVotingService votacao) {
+            RehearsalVotingService votacao,
+            RehearsalLifecycleService ciclo) {
         this.broadcastService = broadcastService;
         this.repository = repository;
         this.evolutionClient = evolutionClient;
@@ -57,6 +61,7 @@ public class ActionDispatcher {
         this.musicSuggestionService = musicSuggestionService;
         this.rehearsalCounterService = rehearsalCounterService;
         this.votacao = votacao;
+        this.ciclo = ciclo;
     }
 
     /**
@@ -70,6 +75,8 @@ public class ActionDispatcher {
             // Ensaios
             case BotAction.AGENDAR_ENSAIO -> handleScheduleRehearsal(memberPhone, action);
             case BotAction.REMARCAR_ENSAIO -> handleRemarcarEnsaio(memberPhone, dados);
+            case BotAction.CONFIRMAR_ENSAIO -> handleDecisaoDoEnsaio(memberPhone, dados, true);
+            case BotAction.CANCELAR_ENSAIO -> handleDecisaoDoEnsaio(memberPhone, dados, false);
             case BotAction.CONFIRMAR_PRESENCA -> handleVotoDePresenca(memberPhone, dados, Voto.Escolha.SIM);
             case BotAction.NEGAR_PRESENCA -> handleVotoDePresenca(memberPhone, dados, Voto.Escolha.NAO);
             case BotAction.STATUS_PRESENCA -> handlePresenceStatus(dados);
@@ -118,6 +125,8 @@ public class ActionDispatcher {
             votacao.criarEnsaio(memberPhone, tipo, dataHora, dados.local());
         } catch (NaoAutorizadoException e) {
             return "Só admin pode agendar ensaio, beleza?";
+        } catch (EnsaioDoMesmoTipoAbertoException e) {
+            return e.getMessage();
         } catch (DataHoraInvalidaException e) {
             return "Não consegui entender a data e o horário do ensaio. Pode mandar de novo? Exemplo: 25/10 às 19:00.";
         }
@@ -140,6 +149,16 @@ public class ActionDispatcher {
             return "Não achei ensaio para remarcar.";
         } catch (DataHoraInvalidaException e) {
             return "Não consegui entender a nova data e o horário. Pode mandar de novo? Exemplo: 25/10 às 19:00.";
+        }
+    }
+
+    /** FR-005: a líder diz se o ensaio vai ter; sem tipo, o serviço escolhe o pendente mais recente. */
+    private String handleDecisaoDoEnsaio(String memberPhone, ClaudeAction.ActionData dados, boolean vaiTer) {
+        TipoEnsaio tipo = dados != null ? tipoOuNulo(dados.tipoEnsaio()) : null;
+        try {
+            return ciclo.decidir(memberPhone, vaiTer, tipo);
+        } catch (NaoAutorizadoException e) {
+            return "Só admin pode confirmar ou cancelar ensaio, beleza?";
         }
     }
 
