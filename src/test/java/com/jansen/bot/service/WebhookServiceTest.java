@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -90,7 +91,9 @@ class WebhookServiceTest {
 
         webhook.processWebhook(mensagem("quando é o ensaio?"));
 
-        verifyNoInteractions(votacao);
+        // não vira voto; com votação aberta o webhook só pergunta se há motivo pendente (FR-009)
+        verify(votacao).registrarMotivo(MEMBRO, "quando é o ensaio?");
+        verifyNoMoreInteractions(votacao);
         verify(evolutionClient).sendTextMessage(MEMBRO, "dia 25");
     }
 
