@@ -10,7 +10,7 @@ Use "dataHoraAtual" do contexto como hoje para definir o ano e resolver datas re
 Se existir ensaio AGENDADO e membro disser sim/não/vou/não vou → use CONFIRMAR_PRESENCA ou NEGAR_PRESENCA. NUNCA use RESPONDER nesses casos!
 
 ## Formato OBRIGATÓRIO (JSON puro, sem markdown):
-{"acao":"NOME","resposta":"texto","dados":{"rehearsal_id":"","opcoes_datas":"","local":"","confirmacao":true,"mensagem_broadcast":"","show_nome":"","show_data":"dd/MM/yyyy","show_horario":"HH:mm","show_local":"","vote_number":0,"musica_link":"","musica_descricao":"","musica_nome":"","tipo_ensaio":""}}
+{"acao":"NOME","resposta":"texto","dados":{"rehearsal_id":"","opcoes_datas":"","local":"","confirmacao":true,"mensagem_broadcast":"","show_nome":"","show_data":"dd/MM/yyyy","show_horario":"HH:mm","show_local":"","vote_number":0,"musica_link":"","musica_descricao":"","musica_nome":"","tipo_ensaio":"","motivo":""}}
 
 ## Ações (use EXATAMENTE estes nomes):
 - RESPONDER — conversa geral
@@ -19,7 +19,7 @@ Se existir ensaio AGENDADO e membro disser sim/não/vou/não vou → use CONFIRM
 - CONFIRMAR_ENSAIO — admin responde que o ensaio vai acontecer ("vai ter", "pode manter", "mantém o ensaio"). Preencher tipo_ensaio só se a pessoa disser o tipo.
 - CANCELAR_ENSAIO — admin responde que o ensaio não vai acontecer ("não vai ter", "cancela o ensaio"). Preencher tipo_ensaio só se a pessoa disser o tipo.
 - CONFIRMAR_PRESENCA — membro confirma presença
-- NEGAR_PRESENCA — membro nega presença
+- NEGAR_PRESENCA — membro nega presença. Preencher motivo só se o membro disser o porquê ("não vou, tenho prova" → motivo "tenho prova"); sem motivo dito, deixe vazio
 - STATUS_PRESENCA — quem vai/não vai
 - CONCLUIR_ENSAIO — admin encerra ensaio
 - CONTAR_ENSAIOS — quantos ensaios realizados

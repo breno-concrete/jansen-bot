@@ -7,11 +7,10 @@ import com.jansen.bot.rehearsal.adapters.in.InterpretadorDeVoto;
 import com.jansen.bot.rehearsal.adapters.in.VotoInterpretado;
 import com.jansen.bot.rehearsal.application.RehearsalVotingService;
 import com.jansen.bot.rehearsal.ports.RehearsalRepositoryPort;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-
-import java.util.Optional;
 
 /**
  * Orquestra o fluxo completo: webhook → Gemini → ação → resposta WhatsApp.
@@ -28,12 +27,13 @@ public class WebhookService {
     private final RehearsalVotingService votacao;
     private final RehearsalRepositoryPort ensaios;
 
-    public WebhookService(GeminiService geminiService,
-                          ActionDispatcher actionDispatcher,
-                          EvolutionClient evolutionClient,
-                          InterpretadorDeVoto interpretadorDeVoto,
-                          RehearsalVotingService votacao,
-                          RehearsalRepositoryPort ensaios) {
+    public WebhookService(
+            GeminiService geminiService,
+            ActionDispatcher actionDispatcher,
+            EvolutionClient evolutionClient,
+            InterpretadorDeVoto interpretadorDeVoto,
+            RehearsalVotingService votacao,
+            RehearsalRepositoryPort ensaios) {
         this.geminiService = geminiService;
         this.actionDispatcher = actionDispatcher;
         this.evolutionClient = evolutionClient;
@@ -59,12 +59,20 @@ public class WebhookService {
 
         // 0. Atalho sem IA (T024, P-031): com ensaio aberto, "sim"/"não" (+ tipo) é voto direto.
         // O serviço já responde ao integrante (FR-005) ou o ignora em silêncio (FR-020).
-        Optional<VotoInterpretado> voto = ensaios.buscarComVotacaoAberta().isEmpty()
-                ? Optional.empty()
-                : interpretadorDeVoto.interpretar(message);
+        // O "não" pode trazer o motivo na mesma mensagem (FR-006).
+        boolean haVotacaoAberta = !ensaios.buscarComVotacaoAberta().isEmpty();
+        Optional<VotoInterpretado> voto = haVotacaoAberta ? interpretadorDeVoto.interpretar(message) : Optional.empty();
         if (voto.isPresent()) {
             log.info("Voto reconhecido sem IA: {} para a mensagem '{}'", voto.get(), message);
-            votacao.registrarVoto(phone, voto.get().escolha(), voto.get().tipo());
+            votacao.registrarVoto(
+                    phone, voto.get().escolha(), voto.get().tipo(), voto.get().motivo());
+            return;
+        }
+
+        // 0b. Motivo pendente (FR-009, research D9): só com votação aberta, e depois do voto,
+        // que tem prioridade. O "cheguei"/"acabou" da US4/US5 entra entre os dois.
+        if (haVotacaoAberta && votacao.registrarMotivo(phone, message)) {
+            log.info("Mensagem de {} registrada como motivo do não", phone);
             return;
         }
 

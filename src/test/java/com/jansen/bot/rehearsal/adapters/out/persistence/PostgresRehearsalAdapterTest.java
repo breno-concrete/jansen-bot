@@ -10,6 +10,7 @@ import com.jansen.bot.rehearsal.domain.Voto;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -319,5 +320,46 @@ class PostgresRehearsalAdapterTest {
                         .id());
         assertTrue(adapter.buscarMaisRecenteComDecisaoPendente(TipoEnsaio.INSTRUMENTAL)
                 .isEmpty());
+    }
+
+    @Test
+    @DisplayName(
+            "T033/FR-009: buscarAguardandoMotivo devolve só ensaio aberto com voto do integrante aguardando motivo")
+    void buscarAguardandoMotivo_devolveSoOAguardandoDoIntegranteEmVotacaoAberta() {
+        String integrante = "5511999991111";
+        Ensaio aguardando = Ensaio.criar(TipoEnsaio.VOCAL, "2026-09-25 19:00", "A", CRIADO_EM);
+        aguardando.registrarVoto(integrante, Voto.Escolha.NAO, CRIADO_EM.plusSeconds(60), null);
+        Ensaio comMotivo = Ensaio.criar(TipoEnsaio.GERAL, "2026-09-26 19:00", "B", CRIADO_EM);
+        comMotivo.registrarVoto(integrante, Voto.Escolha.NAO, CRIADO_EM.plusSeconds(60), "vou trabalhar");
+        Ensaio deOutro = Ensaio.criar(TipoEnsaio.INSTRUMENTAL, "2026-09-27 19:00", "C", CRIADO_EM);
+        deOutro.registrarVoto("5511999992222", Voto.Escolha.NAO, CRIADO_EM.plusSeconds(60), null);
+        Ensaio encerrado = Ensaio.criar(TipoEnsaio.VOCAL, "2026-09-28 19:00", "D", CRIADO_EM);
+        encerrado.registrarVoto(integrante, Voto.Escolha.NAO, CRIADO_EM.plusSeconds(60), null);
+        encerrado.encerrarSeTodosVotaram(Set.of(integrante));
+        adapter.salvar(aguardando);
+        adapter.salvar(comMotivo);
+        adapter.salvar(deOutro);
+        adapter.salvar(encerrado);
+
+        List<Ensaio> encontrados = adapter.buscarAguardandoMotivo(integrante);
+
+        assertEquals(1, encontrados.size());
+        assertEquals(aguardando.id(), encontrados.get(0).id());
+        assertTrue(encontrados.get(0).votos().get(0).aguardandoMotivo());
+    }
+
+    @Test
+    @DisplayName("T033/FR-009: o motivo registrado e a marca de aguardando sobrevivem à persistência")
+    void salvarEBuscarPorId_preservaMotivoEAguardandoMotivo() {
+        Ensaio ensaio = Ensaio.criar(TipoEnsaio.GERAL, "2026-09-25 19:00", "Estúdio X", CRIADO_EM);
+        ensaio.registrarVoto("5511999991111", Voto.Escolha.NAO, CRIADO_EM.plusSeconds(60), "vou trabalhar");
+        ensaio.registrarVoto("5511999992222", Voto.Escolha.NAO, CRIADO_EM.plusSeconds(90), null);
+        adapter.salvar(ensaio);
+
+        Ensaio lido = adapter.buscarPorId(ensaio.id()).orElseThrow();
+
+        assertEquals(ensaio.votos(), lido.votos());
+        assertEquals("vou trabalhar", lido.votos().get(0).motivo());
+        assertTrue(lido.votos().get(1).aguardandoMotivo());
     }
 }

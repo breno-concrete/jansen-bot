@@ -231,6 +231,14 @@ class RehearsalLifecycleServiceTest {
         }
 
         @Override
+        public List<Ensaio> buscarAguardandoMotivo(String integranteId) {
+            return buscarComVotacaoAberta().stream()
+                    .filter(e -> e.votos().stream()
+                            .anyMatch(v -> v.integranteId().equals(integranteId) && v.aguardandoMotivo()))
+                    .toList();
+        }
+
+        @Override
         public Optional<Ensaio> buscarMaisRecente(TipoEnsaio tipo) {
             return salvos.stream()
                     .filter(e -> tipo == null || e.tipo() == tipo)

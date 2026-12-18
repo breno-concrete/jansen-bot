@@ -21,6 +21,8 @@ public class InterpretadorDeVoto {
     /** Frases já normalizadas (sem acento, minúsculas). As mais longas vêm primeiro: "nao vou" antes de "nao". */
     private static final Map<String, Voto.Escolha> FRASES = new LinkedHashMap<>();
 
+    private static final String SEPARADORES = ",;:.-";
+
     static {
         FRASES.put("nao vou", Voto.Escolha.NAO);
         FRASES.put("nao posso", Voto.Escolha.NAO);
@@ -37,15 +39,44 @@ public class InterpretadorDeVoto {
         if (texto == null || texto.contains("?")) {
             return Optional.empty();
         }
+        Optional<VotoInterpretado> voto = votoEstrito(texto, null);
+        if (voto.isPresent()) {
+            return voto;
+        }
+        return naoComMotivo(texto);
+    }
+
+    /**
+     * FR-006: "não" seguido de separador e do motivo. Corta da direita para a esquerda, para que o
+     * motivo possa ter vírgula; só o "não" aceita motivo ("sim, vou chegar atrasado" não é voto).
+     */
+    private Optional<VotoInterpretado> naoComMotivo(String texto) {
+        for (int i = texto.length() - 1; i > 0; i--) {
+            if (SEPARADORES.indexOf(texto.charAt(i)) < 0) {
+                continue;
+            }
+            String motivo = texto.substring(i + 1).strip();
+            if (motivo.isEmpty()) {
+                continue;
+            }
+            Optional<VotoInterpretado> cabeca = votoEstrito(texto.substring(0, i), motivo);
+            if (cabeca.isPresent() && cabeca.get().escolha() == Voto.Escolha.NAO) {
+                return cabeca;
+            }
+        }
+        return Optional.empty();
+    }
+
+    private Optional<VotoInterpretado> votoEstrito(String texto, @Nullable String motivo) {
         String limpo = normalizar(texto);
         for (Map.Entry<String, Voto.Escolha> frase : FRASES.entrySet()) {
             if (limpo.equals(frase.getKey())) {
-                return Optional.of(new VotoInterpretado(frase.getValue(), null));
+                return Optional.of(new VotoInterpretado(frase.getValue(), null, motivo));
             }
             if (limpo.startsWith(frase.getKey() + " ")) {
                 TipoEnsaio tipo = tipoDe(limpo.substring(frase.getKey().length() + 1));
                 if (tipo != null) {
-                    return Optional.of(new VotoInterpretado(frase.getValue(), tipo));
+                    return Optional.of(new VotoInterpretado(frase.getValue(), tipo, motivo));
                 }
             }
         }
