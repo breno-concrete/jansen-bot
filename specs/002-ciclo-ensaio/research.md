@@ -45,6 +45,13 @@ polling, quórum em aritmética inteira).
      O atalho roda no `WebhookService` antes da IA, como o voto sem IA da T024.
   4. Sem resposta, o motivo fica nulo e o relatório mostra "não informou" (não se grava texto
      fixo no banco).
+  5. Detalhes de implementação (Fase 4, 2026-12-17):
+     - o motivo na mesma mensagem só é reconhecido depois de um separador (`, ; : . -`):
+       `não, vou trabalhar` sim; `não vou trabalhar` continua indo para a IA (estrito, como a T024).
+       Só para "não": `sim, vou chegar atrasado` não é voto;
+     - se o integrante tem dois ensaios abertos aguardando motivo, a mesma mensagem vira o motivo
+       dos dois (é a "próxima mensagem" de cada pedido) e o bot confirma uma vez;
+     - pedido e confirmação do voto saem numa mensagem só.
 - **Rationale**: é o único jeito de "pedir uma vez" sem um estado de conversa no Sheets (que o
   fluxo novo não usa). O estado mora no próprio `Voto`, no Postgres.
 - **Risco aceito**: se a próxima mensagem for outra coisa ("qual o tom da música?"), ela vira

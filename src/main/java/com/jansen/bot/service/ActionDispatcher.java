@@ -256,7 +256,9 @@ public class ActionDispatcher {
      * integrante (FR-005) ou o ignora em silêncio (FR-020), então o WebhookService não envia mais nada.
      */
     private String handleVotoDePresenca(String memberPhone, ClaudeAction.ActionData dados, Voto.Escolha escolha) {
-        votacao.registrarVoto(memberPhone, escolha, dados != null ? tipoOuNulo(dados.tipoEnsaio()) : null);
+        TipoEnsaio tipo = dados != null ? tipoOuNulo(dados.tipoEnsaio()) : null;
+        String motivo = dados != null ? dados.motivo() : null;
+        votacao.registrarVoto(memberPhone, escolha, tipo, motivo);
         return "";
     }
 

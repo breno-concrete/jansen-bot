@@ -257,6 +257,41 @@ public class Ensaio {
         return true;
     }
 
+    /**
+     * FR-006, FR-009: voto com motivo opcional. "Não" sem motivo (null ou em branco) fica aguardando o
+     * motivo; "sim" ignora o motivo. Votação encerrada devolve {@code false} (FR-016).
+     */
+    public boolean registrarVoto(
+            String integranteId, Voto.Escolha escolha, Instant respondidoEm, @Nullable String motivo) {
+        if (status == Status.ENCERRADA) {
+            return false;
+        }
+        String texto = motivo == null ? "" : motivo.strip();
+        Voto voto;
+        if (escolha != Voto.Escolha.NAO) {
+            voto = new Voto(integranteId, id, escolha, respondidoEm);
+        } else if (texto.isEmpty()) {
+            voto = new Voto(integranteId, id, escolha, respondidoEm, null, true);
+        } else {
+            voto = new Voto(integranteId, id, escolha, respondidoEm, texto, false);
+        }
+        votos.put(integranteId, voto);
+        return true;
+    }
+
+    /**
+     * FR-009: grava o motivo de um "não" que estava aguardando. Devolve {@code false} se a votação
+     * acabou, se o integrante não votou ou se o voto dele não pedia motivo.
+     */
+    public boolean registrarMotivo(String integranteId, String texto) {
+        Voto voto = votos.get(integranteId);
+        if (status == Status.ENCERRADA || voto == null || !voto.aguardandoMotivo()) {
+            return false;
+        }
+        votos.put(integranteId, new Voto(integranteId, id, voto.escolha(), voto.respondidoEm(), texto.strip(), false));
+        return true;
+    }
+
     /** FR-006: encerra quando todos os elegíveis votaram; {@code true} só na transição para ENCERRADA. */
     public boolean encerrarSeTodosVotaram(Set<String> elegiveis) {
         if (status == Status.ENCERRADA || !votos.keySet().containsAll(elegiveis)) {
@@ -360,7 +395,17 @@ public class Ensaio {
                 confirmados,
                 recusados,
                 naoRespondeu,
-                regra.abaixoDoQuorum(confirmados, elegiveis.size()));
+                regra.abaixoDoQuorum(confirmados, elegiveis.size()),
+                motivosDoNao(elegiveis));
+    }
+
+    /** FR-007: cada "não" de elegível, com o motivo ou null se não informou. */
+    private List<MotivoDoNao> motivosDoNao(Set<String> elegiveis) {
+        return votos.values().stream()
+                .filter(voto -> elegiveis.contains(voto.integranteId()))
+                .filter(voto -> voto.escolha() == Voto.Escolha.NAO)
+                .map(voto -> new MotivoDoNao(voto.integranteId(), voto.motivo()))
+                .toList();
     }
 
     private int contarVotos(Set<String> elegiveis, Voto.Escolha escolha) {

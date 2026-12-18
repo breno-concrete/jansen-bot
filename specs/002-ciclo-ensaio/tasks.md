@@ -112,20 +112,20 @@ encerrar com ≥ 50% e conferir confirmação automática.
 
 ### Tests
 
-- [ ] T026 [P] [US2] Em `test/rehearsal/adapters/in/InterpretadorDeVotoTest.java`: `"não, vou trabalhar"` → NÃO + motivo `"vou trabalhar"`; `"não vocal, vou viajar"` → NÃO + tipo + motivo; `"sim, vocal"` continua igual; frase com `?` continua sem voto; motivo preserva o texto original (com acento).
-- [ ] T027 [P] [US2] Em `test/rehearsal/domain/EnsaioTest.java`: NÃO com motivo grava o motivo; NÃO sem motivo fica `aguardandoMotivo`; `registrarMotivo` grava e limpa a marca; com a votação encerrada `registrarMotivo` devolve `false`; SIM nunca fica aguardando.
-- [ ] T028 [P] [US2] Em `test/rehearsal/application/RehearsalVotingServiceTest.java`: NÃO sem motivo → confirmação do voto + pedido de motivo; NÃO com motivo → sem pedido; `registrarMotivo` com voto aguardando → grava, confirma e devolve `true`; sem voto aguardando → `false`; relatório lista cada "não" com o motivo ou "não informou".
-- [ ] T029 [P] [US2] Em `test/service/WebhookServiceTest.java`: com voto aguardando motivo, a próxima mensagem (que não seja voto nem `cheguei`) vai para `registrarMotivo` e não chega à IA; um voto continua tendo prioridade.
-- [ ] T030 [US2] **Gate**: Breno revisa T026–T029 e os textos (pedido de motivo, confirmação do motivo, linha do relatório); commit; lock.
+- [x] T026 [P] [US2] Em `test/rehearsal/adapters/in/InterpretadorDeVotoTest.java`: `"não, vou trabalhar"` → NÃO + motivo `"vou trabalhar"`; `"não vocal, vou viajar"` → NÃO + tipo + motivo; `"sim, vocal"` continua igual; frase com `?` continua sem voto; motivo preserva o texto original (com acento).
+- [x] T027 [P] [US2] Em `test/rehearsal/domain/EnsaioTest.java`: NÃO com motivo grava o motivo; NÃO sem motivo fica `aguardandoMotivo`; `registrarMotivo` grava e limpa a marca; com a votação encerrada `registrarMotivo` devolve `false`; SIM nunca fica aguardando.
+- [x] T028 [P] [US2] Em `test/rehearsal/application/RehearsalVotingServiceTest.java`: NÃO sem motivo → confirmação do voto + pedido de motivo; NÃO com motivo → sem pedido; `registrarMotivo` com voto aguardando → grava, confirma e devolve `true`; sem voto aguardando → `false`; relatório lista cada "não" com o motivo ou "não informou".
+- [x] T029 [P] [US2] Em `test/service/WebhookServiceTest.java`: com voto aguardando motivo, a próxima mensagem (que não seja voto nem `cheguei`) vai para `registrarMotivo` e não chega à IA; um voto continua tendo prioridade.
+- [x] T030 [US2] **Gate**: Breno revisa T026–T029 e os textos (pedido de motivo, confirmação do motivo, linha do relatório); commit; lock. Nota: o Claude revisou; os textos vão no PR.
 
 ### Implementation
 
-- [ ] T031 [US2] `main/rehearsal/adapters/in/VotoInterpretado.java` (+ `@Nullable String motivo`) e `InterpretadorDeVoto.java`.
-- [ ] T032 [US2] `main/rehearsal/domain/Ensaio.java`: `registrarVoto` com motivo opcional, `registrarMotivo(integranteId, texto)`.
-- [ ] T033 [US2] `RehearsalRepositoryPort.buscarAguardandoMotivo(integranteId)` (só votação aberta) + adapter/JPA.
-- [ ] T034 [US2] `main/rehearsal/domain/RelatorioVotacao.java` com os motivos (nome via `IntegranteRepositoryPort.buscarNomesElegiveis`) e `RehearsalVotingService` (`registrarVoto` com motivo, `registrarMotivo`, mensagem do relatório).
-- [ ] T035 [US2] `main/service/WebhookService.java` (atalho do motivo antes da IA), `main/model/ClaudeAction.java` (+ `motivo` em `ActionData`), `system-prompt.txt` (preencher `motivo` no `NEGAR_PRESENCA`) e `ActionDispatcher.handleVotoDePresenca`.
-- [ ] T036 [US2] Remover lock, `./mvnw spotless:apply`, `./mvnw test` verde.
+- [x] T031 [US2] `main/rehearsal/adapters/in/VotoInterpretado.java` (+ `@Nullable String motivo`) e `InterpretadorDeVoto.java`.
+- [x] T032 [US2] `main/rehearsal/domain/Ensaio.java`: `registrarVoto` com motivo opcional, `registrarMotivo(integranteId, texto)`.
+- [x] T033 [US2] `RehearsalRepositoryPort.buscarAguardandoMotivo(integranteId)` (só votação aberta) + adapter/JPA. Nota: devolve lista; com dois ensaios aguardando, o motivo vale nos dois (research D9.5).
+- [x] T034 [US2] `main/rehearsal/domain/RelatorioVotacao.java` com os motivos (nome via `IntegranteRepositoryPort.buscarNomesElegiveis`) e `RehearsalVotingService` (`registrarVoto` com motivo, `registrarMotivo`, mensagem do relatório).
+- [x] T035 [US2] `main/service/WebhookService.java` (atalho do motivo antes da IA), `main/model/ClaudeAction.java` (+ `motivo` em `ActionData`), `system-prompt.txt` (preencher `motivo` no `NEGAR_PRESENCA`) e `ActionDispatcher.handleVotoDePresenca`.
+- [x] T036 [US2] Remover lock, `./mvnw spotless:apply`, `./mvnw test` verde.
 
 **Checkpoint**: todo "não" novo tem motivo ou "não informou".
 

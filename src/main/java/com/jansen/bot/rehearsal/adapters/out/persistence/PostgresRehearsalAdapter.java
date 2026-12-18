@@ -56,4 +56,12 @@ public class PostgresRehearsalAdapter implements RehearsalRepositoryPort {
                 : repository.findFirstByTipoAndDecisaoFinalOrderByCriadoEmDesc(tipo, Ensaio.DecisaoFinal.PENDENTE);
         return ensaio.map(EnsaioJpaEntity::paraDominio);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Ensaio> buscarAguardandoMotivo(String integranteId) {
+        return repository.buscarAguardandoMotivo(Ensaio.Status.VOTACAO_ABERTA, integranteId).stream()
+                .map(EnsaioJpaEntity::paraDominio)
+                .toList();
+    }
 }

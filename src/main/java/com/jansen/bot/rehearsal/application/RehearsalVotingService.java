@@ -4,6 +4,7 @@ import com.jansen.bot.exception.EnsaioDoMesmoTipoAbertoException;
 import com.jansen.bot.exception.EnsaioNaoEncontradoException;
 import com.jansen.bot.exception.NaoAutorizadoException;
 import com.jansen.bot.rehearsal.domain.Ensaio;
+import com.jansen.bot.rehearsal.domain.MotivoDoNao;
 import com.jansen.bot.rehearsal.domain.RegraDeQuorum;
 import com.jansen.bot.rehearsal.domain.RelatorioVotacao;
 import com.jansen.bot.rehearsal.domain.TipoEnsaio;
@@ -17,11 +18,13 @@ import com.jansen.bot.util.PhoneUtils;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Casos de uso da votação de ensaio (contracts/rehearsal-ports.md). Sem anotações Spring: o
@@ -83,10 +86,20 @@ public class RehearsalVotingService {
         if (!ensaio.registrarVoto(PhoneUtils.normalize(telefoneIntegrante), escolha, relogio.agora())) {
             return;
         }
-        confirmarEEncerrarSeTodosVotaram(ensaio, telefoneIntegrante, escolha);
+        confirmarEEncerrarSeTodosVotaram(ensaio, telefoneIntegrante);
     }
 
-    public void registrarVoto(String telefoneIntegrante, Voto.Escolha escolha, TipoEnsaio tipoInformado) {
+    /** Voto sem motivo: um "não" assim pede o motivo (FR-009). */
+    public void registrarVoto(String telefoneIntegrante, Voto.Escolha escolha, @Nullable TipoEnsaio tipoInformado) {
+        registrarVoto(telefoneIntegrante, escolha, tipoInformado, null);
+    }
+
+    /** FR-006, FR-007, FR-009: voto com o motivo do "não" quando ele veio na mesma mensagem. */
+    public void registrarVoto(
+            String telefoneIntegrante,
+            Voto.Escolha escolha,
+            @Nullable TipoEnsaio tipoInformado,
+            @Nullable String motivo) {
 
         // FR-020: a líder nunca vota (a porta recebe o telefone como veio)
         if (politicaDeLider.isLider(telefoneIntegrante)) {
@@ -119,19 +132,47 @@ public class RehearsalVotingService {
         }
 
         Ensaio ensaio = pendentes.get(0);
-        ensaio.registrarVoto(telefone, escolha, relogio.agora());
-        confirmarEEncerrarSeTodosVotaram(ensaio, telefoneIntegrante, escolha);
+        ensaio.registrarVoto(telefone, escolha, relogio.agora(), motivo);
+        confirmarEEncerrarSeTodosVotaram(ensaio, telefoneIntegrante);
+    }
+
+    /**
+     * FR-009: a próxima mensagem de quem votou "não" sem motivo vira o motivo, em todos os ensaios que
+     * aguardam. Devolve {@code false}, sem enviar nada, se não havia motivo pendente.
+     */
+    public boolean registrarMotivo(String telefoneIntegrante, @Nullable String texto) {
+        if (texto == null || texto.isBlank()) {
+            return false;
+        }
+        String telefone = PhoneUtils.normalize(telefoneIntegrante);
+        List<Ensaio> aguardando = repositorio.buscarAguardandoMotivo(telefone);
+        boolean gravou = false;
+        for (Ensaio ensaio : aguardando) {
+            if (ensaio.registrarMotivo(telefone, texto)) {
+                repositorio.salvar(ensaio);
+                gravou = true;
+            }
+        }
+        if (gravou) {
+            notificacao.notificarIntegrante(telefoneIntegrante, "Motivo registrado: " + texto.strip());
+        }
+        return gravou;
     }
 
     /** FR-005, FR-006, FR-010: persiste o voto, confirma a quem votou e, se foi o último, envia o relatório. */
-    private void confirmarEEncerrarSeTodosVotaram(Ensaio ensaio, String telefoneIntegrante, Voto.Escolha escolha) {
+    private void confirmarEEncerrarSeTodosVotaram(Ensaio ensaio, String telefoneIntegrante) {
+        String telefone = PhoneUtils.normalize(telefoneIntegrante);
+        Voto voto = ensaio.votos().stream()
+                .filter(v -> v.integranteId().equals(telefone))
+                .findFirst()
+                .orElseThrow();
         Set<String> elegiveis = elegiveisSemLider(ensaio.tipo());
         boolean encerrou = ensaio.encerrarSeTodosVotaram(elegiveis);
         RelatorioVotacao relatorio = encerrou ? ensaio.gerarRelatorio(regraDeQuorum, elegiveis) : null;
         boolean confirmou = relatorio != null && ensaio.confirmarSeAtingiuQuorum(relatorio);
         repositorio.salvar(ensaio);
 
-        notificacao.notificarIntegrante(telefoneIntegrante, mensagemDeConfirmacaoDoVoto(escolha));
+        notificacao.notificarIntegrante(telefoneIntegrante, mensagemDeConfirmacaoDoVoto(voto));
         if (relatorio != null) {
             notificarEncerramento(ensaio, relatorio, confirmou);
         }
@@ -173,9 +214,37 @@ public class RehearsalVotingService {
                 + "Não responderam: " + relatorio.naoRespondeu() + "\n"
                 + "Presença: " + relatorio.percentualSim()
                 + " (" + relatorio.confirmados() + " de " + relatorio.totalIntegrantesElegiveis() + ")";
+        mensagem += secaoDeMotivos(ensaio, relatorio);
         return relatorio.abaixoDoQuorum()
                 ? mensagem + "\n\nA confirmação ficou abaixo de 50%. O ensaio vai acontecer mesmo assim?"
                 : mensagem;
+    }
+
+    /** FR-007: um "não" por linha, na ordem do cadastro; sem nome no cadastro, o telefone. */
+    private String secaoDeMotivos(Ensaio ensaio, RelatorioVotacao relatorio) {
+        if (relatorio.motivosDoNao().isEmpty()) {
+            return "";
+        }
+        Map<String, String> nomes = new LinkedHashMap<>();
+        integrantes
+                .buscarNomesElegiveis(ensaio.tipo())
+                .forEach((telefone, nome) -> nomes.put(PhoneUtils.normalize(telefone), nome));
+        Map<String, MotivoDoNao> porIntegrante = new LinkedHashMap<>();
+        relatorio.motivosDoNao().forEach(m -> porIntegrante.put(m.integranteId(), m));
+        List<String> linhas = new ArrayList<>();
+        nomes.forEach((telefone, nome) -> {
+            MotivoDoNao item = porIntegrante.remove(telefone);
+            if (item != null) {
+                linhas.add(linhaDeMotivo(nome, item));
+            }
+        });
+        porIntegrante.forEach((telefone, item) -> linhas.add(linhaDeMotivo(telefone, item)));
+        return "\n\n*Motivos do não:*\n" + String.join("\n", linhas);
+    }
+
+    private String linhaDeMotivo(String nome, MotivoDoNao item) {
+        String motivo = item.motivo();
+        return "- " + nome + ": " + (motivo == null ? "não informou" : motivo);
     }
 
     /**
@@ -294,9 +363,17 @@ public class RehearsalVotingService {
                 .anyMatch(telefoneNormalizado::equals);
     }
 
-    private String mensagemDeConfirmacaoDoVoto(Voto.Escolha escolha) {
-        String resposta = escolha == Voto.Escolha.SIM ? "SIM" : "NÃO";
-        return "Sua resposta *" + resposta + "* foi registrada.";
+    /** FR-005, FR-006, FR-009: a confirmação segue o voto gravado (pede o motivo só se ele está aguardando). */
+    private String mensagemDeConfirmacaoDoVoto(Voto voto) {
+        if (voto.escolha() == Voto.Escolha.SIM) {
+            return "Sua resposta *SIM* foi registrada.";
+        }
+        String confirmacao = "Sua resposta *NÃO* foi registrada.";
+        String motivo = voto.motivo();
+        if (motivo != null) {
+            return confirmacao + "\nMotivo: " + motivo;
+        }
+        return voto.aguardandoMotivo() ? confirmacao + "\nQual o motivo? Responda em uma mensagem." : confirmacao;
     }
 
     /** P-030: pede o tipo quando há mais de um ensaio pendente e o integrante não disse (ou errou) qual. */
