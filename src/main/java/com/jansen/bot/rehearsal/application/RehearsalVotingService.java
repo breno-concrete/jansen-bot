@@ -1,5 +1,6 @@
 package com.jansen.bot.rehearsal.application;
 
+import com.jansen.bot.exception.EnsaioDoMesmoTipoAbertoException;
 import com.jansen.bot.exception.EnsaioNaoEncontradoException;
 import com.jansen.bot.exception.NaoAutorizadoException;
 import com.jansen.bot.rehearsal.domain.Ensaio;
@@ -13,7 +14,6 @@ import com.jansen.bot.rehearsal.ports.LeaderPolicyPort;
 import com.jansen.bot.rehearsal.ports.NotificationPort;
 import com.jansen.bot.rehearsal.ports.RehearsalRepositoryPort;
 import com.jansen.bot.util.PhoneUtils;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -36,9 +36,12 @@ public class RehearsalVotingService {
     private final IntegranteRepositoryPort integrantes;
     private final RegraDeQuorum regraDeQuorum = new RegraDeQuorum();
 
-    public RehearsalVotingService(RehearsalRepositoryPort repositorio, NotificationPort notificacao,
-                                  ClockPort relogio, LeaderPolicyPort politicaDeLider,
-                                  IntegranteRepositoryPort integrantes) {
+    public RehearsalVotingService(
+            RehearsalRepositoryPort repositorio,
+            NotificationPort notificacao,
+            ClockPort relogio,
+            LeaderPolicyPort politicaDeLider,
+            IntegranteRepositoryPort integrantes) {
         this.repositorio = repositorio;
         this.notificacao = notificacao;
         this.relogio = relogio;
@@ -51,6 +54,14 @@ public class RehearsalVotingService {
         if (!politicaDeLider.isLider(telefoneSolicitante)) {
             throw new NaoAutorizadoException("Só a líder pode criar um ensaio.");
         }
+
+        // FR-027: um ensaio por tipo em votação
+        repositorio.buscarComVotacaoAberta().stream()
+                .filter(aberto -> aberto.tipo() == tipo)
+                .findFirst()
+                .ifPresent(aberto -> {
+                    throw new EnsaioDoMesmoTipoAbertoException(tipo.name().toLowerCase(), aberto.dataHora());
+                });
 
         Ensaio ensaio = Ensaio.criar(tipo, dataHora, local, relogio.agora());
         repositorio.salvar(ensaio);
@@ -66,8 +77,7 @@ public class RehearsalVotingService {
 
     /** FR-005: grava o voto no Ensaio, persiste e confirma a resposta a quem votou. */
     public void registrarVoto(String ensaioId, String telefoneIntegrante, Voto.Escolha escolha) {
-        Ensaio ensaio = repositorio.buscarPorId(ensaioId)
-                .orElseThrow(() -> new EnsaioNaoEncontradoException(ensaioId));
+        Ensaio ensaio = repositorio.buscarPorId(ensaioId).orElseThrow(() -> new EnsaioNaoEncontradoException(ensaioId));
 
         // FR-016: votação encerrada descarta o voto, sem confirmação nem novo relatório
         if (!ensaio.registrarVoto(PhoneUtils.normalize(telefoneIntegrante), escolha, relogio.agora())) {
@@ -76,7 +86,7 @@ public class RehearsalVotingService {
         confirmarEEncerrarSeTodosVotaram(ensaio, telefoneIntegrante, escolha);
     }
 
-    public void registrarVoto(String telefoneIntegrante, Voto.Escolha escolha, TipoEnsaio tipoInformado){
+    public void registrarVoto(String telefoneIntegrante, Voto.Escolha escolha, TipoEnsaio tipoInformado) {
 
         // FR-020: a líder nunca vota (a porta recebe o telefone como veio)
         if (politicaDeLider.isLider(telefoneIntegrante)) {
@@ -117,19 +127,34 @@ public class RehearsalVotingService {
     private void confirmarEEncerrarSeTodosVotaram(Ensaio ensaio, String telefoneIntegrante, Voto.Escolha escolha) {
         Set<String> elegiveis = elegiveisSemLider(ensaio.tipo());
         boolean encerrou = ensaio.encerrarSeTodosVotaram(elegiveis);
+        RelatorioVotacao relatorio = encerrou ? ensaio.gerarRelatorio(regraDeQuorum, elegiveis) : null;
+        boolean confirmou = relatorio != null && ensaio.confirmarSeAtingiuQuorum(relatorio);
         repositorio.salvar(ensaio);
 
         notificacao.notificarIntegrante(telefoneIntegrante, mensagemDeConfirmacaoDoVoto(escolha));
-        if (encerrou) {
-            notificacao.notificarLider(mensagemDeRelatorio(ensaio, ensaio.gerarRelatorio(regraDeQuorum, elegiveis)));
+        if (relatorio != null) {
+            notificarEncerramento(ensaio, relatorio, confirmou);
         }
+    }
+
+    /** FR-004: relatório à líder e, se o quórum confirmou o ensaio, aviso aos convocados. */
+    private void notificarEncerramento(Ensaio ensaio, RelatorioVotacao relatorio, boolean confirmou) {
+        notificacao.notificarLider(mensagemDeRelatorio(ensaio, relatorio));
+        if (confirmou) {
+            notificacao.notificarTodos(telefonesSemLider(ensaio.tipo()), mensagemDeEnsaioConfirmado(ensaio));
+        }
+    }
+
+    private String mensagemDeEnsaioConfirmado(Ensaio ensaio) {
+        return "*Ensaio " + ensaio.tipo().name().toLowerCase() + " confirmado*\n\n"
+                + "Data e hora: " + ensaio.dataHora() + "\n"
+                + "Local: " + ensaio.local() + "\n\n"
+                + "A votação atingiu 50% de confirmação: o ensaio vai acontecer.";
     }
 
     /** FR-018: cadastro vigente, restrito ao tipo e sem a líder. */
     private Set<String> elegiveisSemLider(TipoEnsaio tipo) {
-        return telefonesSemLider(tipo).stream()
-                .map(PhoneUtils::normalize)
-                .collect(Collectors.toSet());
+        return telefonesSemLider(tipo).stream().map(PhoneUtils::normalize).collect(Collectors.toSet());
     }
 
     private List<String> telefonesSemLider(TipoEnsaio tipo) {
@@ -162,7 +187,8 @@ public class RehearsalVotingService {
             throw new NaoAutorizadoException("Só a líder pode remarcar um ensaio.");
         }
 
-        Ensaio ensaio = repositorio.buscarMaisRecente(tipoInformado)
+        Ensaio ensaio = repositorio
+                .buscarMaisRecente(tipoInformado)
                 .orElseThrow(() -> new EnsaioNaoEncontradoException("mais recente do tipo " + tipoInformado));
         ensaio.remarcar(novaDataHora, relogio.agora());
         repositorio.salvar(ensaio);
@@ -188,8 +214,8 @@ public class RehearsalVotingService {
     }
 
     private String mensagemDePresenca(Ensaio ensaio) {
-        Map<String, Voto.Escolha> escolhas = ensaio.votos().stream()
-                .collect(Collectors.toMap(Voto::integranteId, Voto::escolha));
+        Map<String, Voto.Escolha> escolhas =
+                ensaio.votos().stream().collect(Collectors.toMap(Voto::integranteId, Voto::escolha));
         List<String> confirmados = new ArrayList<>();
         List<String> recusados = new ArrayList<>();
         List<String> semResposta = new ArrayList<>();
@@ -234,8 +260,10 @@ public class RehearsalVotingService {
         Instant agora = relogio.agora();
 
         if (ensaio.encerrarPorPrazo(elegiveis, agora)) {
+            RelatorioVotacao relatorio = ensaio.gerarRelatorio(regraDeQuorum, elegiveis);
+            boolean confirmou = ensaio.confirmarSeAtingiuQuorum(relatorio);
             repositorio.salvar(ensaio);
-            notificacao.notificarLider(mensagemDeRelatorio(ensaio, ensaio.gerarRelatorio(regraDeQuorum, elegiveis)));
+            notificarEncerramento(ensaio, relatorio, confirmou);
             return;
         }
 
@@ -264,7 +292,6 @@ public class RehearsalVotingService {
         return integrantes.buscarTelefonesElegiveis(tipo).stream()
                 .map(PhoneUtils::normalize)
                 .anyMatch(telefoneNormalizado::equals);
-
     }
 
     private String mensagemDeConfirmacaoDoVoto(Voto.Escolha escolha) {

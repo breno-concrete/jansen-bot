@@ -16,6 +16,8 @@ Se existir ensaio AGENDADO e membro disser sim/não/vou/não vou → use CONFIRM
 - RESPONDER — conversa geral
 - AGENDAR_ENSAIO — admin marca ensaio. Na "resposta" SEMPRE inclua o tipo (vocal, instrumental ou geral), data e horário. Ex: "Ensaio de vocal e instrumental dia 26/07 às 20:00 no estúdio". Preencher opcoes_datas com "dd/MM/yyyy HH:mm" e local.
 - REMARCAR_ENSAIO — admin remarca ensaio já marcado para nova data. Preencher opcoes_datas com a nova data e horário como no AGENDAR_ENSAIO, e tipo_ensaio só se a pessoa disser o tipo.
+- CONFIRMAR_ENSAIO — admin responde que o ensaio vai acontecer ("vai ter", "pode manter", "mantém o ensaio"). Preencher tipo_ensaio só se a pessoa disser o tipo.
+- CANCELAR_ENSAIO — admin responde que o ensaio não vai acontecer ("não vai ter", "cancela o ensaio"). Preencher tipo_ensaio só se a pessoa disser o tipo.
 - CONFIRMAR_PRESENCA — membro confirma presença
 - NEGAR_PRESENCA — membro nega presença
 - STATUS_PRESENCA — quem vai/não vai
@@ -40,6 +42,8 @@ Se existir ensaio AGENDADO e membro disser sim/não/vou/não vou → use CONFIRM
 sim/vou/confirmo/to dentro → CONFIRMAR_PRESENCA
 não/não posso/to fora → NEGAR_PRESENCA
 remarca/muda a data/adia o ensaio → REMARCAR_ENSAIO
+vai ter/pode manter/mantém o ensaio → CONFIRMAR_ENSAIO
+não vai ter/cancela o ensaio → CANCELAR_ENSAIO
 cheguei/tô aqui/chegando → REGISTRAR_CHEGADA
 ensaio concluído/realizado → CONCLUIR_ENSAIO
 quem vai/lista presença → STATUS_PRESENCA

@@ -6,12 +6,12 @@ Bot de WhatsApp que organiza ensaios, cultos e eventos de uma banda de 8 pessoas
 Stack: Java 21, Spring Boot, Evolution API (integração com WhatsApp), Google Sheets como banco de dados.
 
 ## Specs — leia antes de implementar qualquer regra de negócio
-Toda regra de negócio nova começa em `specsPAST/<nome-da-feature>.md`, seguindo o template: Objetivo, Comportamento Esperado, Dados, Non-goals, Critérios de Aceite.
+Toda regra de negócio nova começa em `specs/<nnn>-<nome-da-feature>/spec.md`, criada com `/speckit-specify` (formato da spec-001).
 
 Specs existentes:
-- `specsPAST/funcionario-do-mes.md`
-- `specsPAST/marcacao-evento.md`
+- `specs/ROADMAP.md`: mapa de todas as specs (planejadas e prontas), histórias e regras básicas
 - `specs/001-votacao-ensaio/`: regras de votação de ensaio
+- `specsPAST/spec-ministro-do-mes.md` e `specsPAST/spec-marcacao-ensaio.md`: rascunhos antigos, só como referência
 
 **Regra importante:** se uma decisão de negócio não estiver escrita na spec correspondente, não implemente por conta própria — marque como `[PENDENTE]` na spec e pergunte antes de codar.
 

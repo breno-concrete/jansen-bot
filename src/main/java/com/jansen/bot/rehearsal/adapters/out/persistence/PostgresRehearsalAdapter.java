@@ -3,11 +3,11 @@ package com.jansen.bot.rehearsal.adapters.out.persistence;
 import com.jansen.bot.rehearsal.domain.Ensaio;
 import com.jansen.bot.rehearsal.domain.TipoEnsaio;
 import com.jansen.bot.rehearsal.ports.RehearsalRepositoryPort;
-import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Adapter de {@link RehearsalRepositoryPort} sobre Postgres via JPA (research.md D4). */
 @Component
@@ -41,10 +41,19 @@ public class PostgresRehearsalAdapter implements RehearsalRepositoryPort {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<Ensaio> buscarMaisRecente(TipoEnsaio tipo) {
+    public Optional<Ensaio> buscarMaisRecente(@Nullable TipoEnsaio tipo) {
         Optional<EnsaioJpaEntity> ensaio = tipo == null
                 ? repository.findFirstByOrderByCriadoEmDesc()
                 : repository.findFirstByTipoOrderByCriadoEmDesc(tipo);
+        return ensaio.map(EnsaioJpaEntity::paraDominio);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Ensaio> buscarMaisRecenteComDecisaoPendente(@Nullable TipoEnsaio tipo) {
+        Optional<EnsaioJpaEntity> ensaio = tipo == null
+                ? repository.findFirstByDecisaoFinalOrderByCriadoEmDesc(Ensaio.DecisaoFinal.PENDENTE)
+                : repository.findFirstByTipoAndDecisaoFinalOrderByCriadoEmDesc(tipo, Ensaio.DecisaoFinal.PENDENTE);
         return ensaio.map(EnsaioJpaEntity::paraDominio);
     }
 }

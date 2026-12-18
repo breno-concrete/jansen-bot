@@ -32,7 +32,8 @@ public class Ensaio {
     public enum DecisaoFinal {
         PENDENTE,
         CONFIRMADO,
-        CANCELADO
+        CANCELADO,
+        REALIZADO
     }
 
     /** Uma remarcação: novo dataHora + timestamp (data-model.md). */
@@ -49,11 +50,61 @@ public class Ensaio {
     private @Nullable Instant lembreteEnviadoEm;
 
     private DecisaoFinal decisaoFinal;
+    /** Instante do ensaio, calculado de dataHora (research D7); null em ensaio antigo com texto livre. */
+    private @Nullable Instant inicioEm;
+    /** Quando o ensaio virou REALIZADO (FR-017/FR-018). */
+    private @Nullable Instant encerradoEm;
+    /** Lembretes antes do ensaio (FR-010/FR-011); null se ainda não saíram. */
+    private @Nullable Instant lembrete24hEnviadoEm;
+
+    private @Nullable Instant lembrete2hEnviadoEm;
+    /** Uma presença por integrante (chave: integranteId). */
+    private final Map<String, Presenca> presencas = new LinkedHashMap<>();
+
     private final List<Remarcacao> historicoRemarcacoes = new ArrayList<>();
     /** Um voto por integrante (chave: integranteId); um novo voto substitui o anterior. */
     private final Map<String, Voto> votos = new LinkedHashMap<>();
 
-    private Ensaio(
+    private Ensaio(Reconstituicao r) {
+        this.id = r.id;
+        this.tipo = Objects.requireNonNull(r.tipo, "tipo do ensaio é obrigatório (FR-019)");
+        this.dataHora = r.dataHora;
+        this.local = r.local;
+        this.criadoEm = r.criadoEm;
+        this.prazoVotacaoEm = r.prazoVotacaoEm;
+        this.status = r.status;
+        this.decisaoFinal = r.decisaoFinal;
+        this.lembreteEnviadoEm = r.lembreteEnviadoEm;
+        this.inicioEm = r.inicioEm;
+        this.encerradoEm = r.encerradoEm;
+        this.lembrete24hEnviadoEm = r.lembrete24hEnviadoEm;
+        this.lembrete2hEnviadoEm = r.lembrete2hEnviadoEm;
+        this.historicoRemarcacoes.addAll(r.historicoRemarcacoes);
+        r.votos.forEach(voto -> this.votos.put(voto.integranteId(), voto));
+        r.presencas.forEach(presenca -> this.presencas.put(presenca.integranteId(), presenca));
+    }
+
+    /** FR-002 da spec-001: a data e hora precisa ser entendida, senão lança {@code DataHoraInvalidaException}. */
+    public static Ensaio criar(TipoEnsaio tipo, String dataHora, @Nullable String local, Instant criadoEm) {
+        DataHoraDoEnsaio data = DataHoraDoEnsaio.de(dataHora);
+        return reconstituicao(
+                        PhoneUtils.generateId(),
+                        tipo,
+                        data.texto(),
+                        local != null ? local : "A definir",
+                        criadoEm,
+                        criadoEm.plus(PRAZO_VOTACAO),
+                        Status.VOTACAO_ABERTA,
+                        DecisaoFinal.PENDENTE)
+                .inicioEm(data.instante())
+                .build();
+    }
+
+    /**
+     * Começa a reconstituição de um Ensaio já existente (ex.: lido da persistência), sem aplicar regras
+     * de criação; os campos opcionais entram pelos setters encadeados e {@code build()} fecha.
+     */
+    public static Reconstituicao reconstituicao(
             String id,
             TipoEnsaio tipo,
             String dataHora,
@@ -61,36 +112,8 @@ public class Ensaio {
             Instant criadoEm,
             Instant prazoVotacaoEm,
             Status status,
-            DecisaoFinal decisaoFinal,
-            List<Remarcacao> historicoRemarcacoes,
-            List<Voto> votos,
-            @Nullable Instant lembreteEnviadoEm) {
-        this.lembreteEnviadoEm = lembreteEnviadoEm;
-        this.id = id;
-        this.tipo = Objects.requireNonNull(tipo, "tipo do ensaio é obrigatório (FR-019)");
-        this.dataHora = dataHora;
-        this.local = local;
-        this.criadoEm = criadoEm;
-        this.prazoVotacaoEm = prazoVotacaoEm;
-        this.status = status;
-        this.decisaoFinal = decisaoFinal;
-        this.historicoRemarcacoes.addAll(historicoRemarcacoes);
-        votos.forEach(voto -> this.votos.put(voto.integranteId(), voto));
-    }
-
-    public static Ensaio criar(TipoEnsaio tipo, String dataHora, @Nullable String local, Instant criadoEm) {
-        return new Ensaio(
-                PhoneUtils.generateId(),
-                tipo,
-                dataHora,
-                local != null ? local : "A definir",
-                criadoEm,
-                criadoEm.plus(PRAZO_VOTACAO),
-                Status.VOTACAO_ABERTA,
-                DecisaoFinal.PENDENTE,
-                List.of(),
-                List.of(),
-                null);
+            DecisaoFinal decisaoFinal) {
+        return new Reconstituicao(id, tipo, dataHora, local, criadoEm, prazoVotacaoEm, status, decisaoFinal);
     }
 
     /** Reconstrói um Ensaio já existente (ex.: lido da persistência), sem aplicar regras de criação. */
@@ -132,18 +155,94 @@ public class Ensaio {
             List<Remarcacao> historicoRemarcacoes,
             List<Voto> votos,
             @Nullable Instant lembreteEnviadoEm) {
-        return new Ensaio(
-                id,
-                tipo,
-                dataHora,
-                local,
-                criadoEm,
-                prazoVotacaoEm,
-                status,
-                decisaoFinal,
-                historicoRemarcacoes,
-                votos,
-                lembreteEnviadoEm);
+        return reconstituicao(id, tipo, dataHora, local, criadoEm, prazoVotacaoEm, status, decisaoFinal)
+                .historicoRemarcacoes(historicoRemarcacoes)
+                .votos(votos)
+                .lembreteEnviadoEm(lembreteEnviadoEm)
+                .build();
+    }
+
+    /** Montagem passo a passo de um Ensaio já existente: só os campos obrigatórios vêm no início. */
+    public static final class Reconstituicao {
+        private final String id;
+        private final TipoEnsaio tipo;
+        private final String dataHora;
+        private final String local;
+        private final Instant criadoEm;
+        private final Instant prazoVotacaoEm;
+        private final Status status;
+        private final DecisaoFinal decisaoFinal;
+        private List<Remarcacao> historicoRemarcacoes = List.of();
+        private List<Voto> votos = List.of();
+        private List<Presenca> presencas = List.of();
+        private @Nullable Instant lembreteEnviadoEm;
+        private @Nullable Instant inicioEm;
+        private @Nullable Instant encerradoEm;
+        private @Nullable Instant lembrete24hEnviadoEm;
+        private @Nullable Instant lembrete2hEnviadoEm;
+
+        private Reconstituicao(
+                String id,
+                TipoEnsaio tipo,
+                String dataHora,
+                String local,
+                Instant criadoEm,
+                Instant prazoVotacaoEm,
+                Status status,
+                DecisaoFinal decisaoFinal) {
+            this.id = id;
+            this.tipo = tipo;
+            this.dataHora = dataHora;
+            this.local = local;
+            this.criadoEm = criadoEm;
+            this.prazoVotacaoEm = prazoVotacaoEm;
+            this.status = status;
+            this.decisaoFinal = decisaoFinal;
+        }
+
+        public Reconstituicao historicoRemarcacoes(List<Remarcacao> historicoRemarcacoes) {
+            this.historicoRemarcacoes = historicoRemarcacoes;
+            return this;
+        }
+
+        public Reconstituicao votos(List<Voto> votos) {
+            this.votos = votos;
+            return this;
+        }
+
+        public Reconstituicao presencas(List<Presenca> presencas) {
+            this.presencas = presencas;
+            return this;
+        }
+
+        public Reconstituicao lembreteEnviadoEm(@Nullable Instant lembreteEnviadoEm) {
+            this.lembreteEnviadoEm = lembreteEnviadoEm;
+            return this;
+        }
+
+        public Reconstituicao inicioEm(@Nullable Instant inicioEm) {
+            this.inicioEm = inicioEm;
+            return this;
+        }
+
+        public Reconstituicao encerradoEm(@Nullable Instant encerradoEm) {
+            this.encerradoEm = encerradoEm;
+            return this;
+        }
+
+        public Reconstituicao lembrete24hEnviadoEm(@Nullable Instant lembrete24hEnviadoEm) {
+            this.lembrete24hEnviadoEm = lembrete24hEnviadoEm;
+            return this;
+        }
+
+        public Reconstituicao lembrete2hEnviadoEm(@Nullable Instant lembrete2hEnviadoEm) {
+            this.lembrete2hEnviadoEm = lembrete2hEnviadoEm;
+            return this;
+        }
+
+        public Ensaio build() {
+            return new Ensaio(this);
+        }
     }
 
     /**
@@ -172,13 +271,17 @@ public class Ensaio {
      * decisão, troca a data, reconta o prazo a partir de agora e registra no histórico. O id continua o mesmo.
      */
     public void remarcar(String novaDataHora, Instant agora) {
-        dataHora = novaDataHora;
+        DataHoraDoEnsaio data = DataHoraDoEnsaio.de(novaDataHora); // valida antes de mexer em qualquer campo
+        dataHora = data.texto();
+        inicioEm = data.instante();
+        lembrete24hEnviadoEm = null;
+        lembrete2hEnviadoEm = null;
         prazoVotacaoEm = agora.plus(PRAZO_VOTACAO);
         status = Status.VOTACAO_ABERTA;
         decisaoFinal = DecisaoFinal.PENDENTE;
         lembreteEnviadoEm = null;
         votos.clear();
-        historicoRemarcacoes.add(new Remarcacao(novaDataHora, agora));
+        historicoRemarcacoes.add(new Remarcacao(data.texto(), agora));
     }
 
     /**
@@ -205,6 +308,40 @@ public class Ensaio {
         elegiveis.stream()
                 .filter(elegivel -> !votos.containsKey(elegivel))
                 .forEach(elegivel -> votos.put(elegivel, new Voto(elegivel, id, Voto.Escolha.NAO_RESPONDEU, null)));
+        status = Status.ENCERRADA;
+        return true;
+    }
+
+    /** FR-004: no encerramento da votação, 50% ou mais de "sim" confirma o ensaio ainda pendente. */
+    public boolean confirmarSeAtingiuQuorum(RelatorioVotacao relatorio) {
+        if (decisaoFinal != DecisaoFinal.PENDENTE || relatorio.abaixoDoQuorum()) {
+            return false;
+        }
+        decisaoFinal = DecisaoFinal.CONFIRMADO;
+        return true;
+    }
+
+    /**
+     * FR-001–FR-003: resposta da líder. "Vai ter" confirma um ensaio pendente; "não vai ter" cancela um
+     * pendente ou confirmado (FR-004: ela pode cancelar depois). Devolve {@code true} só quando muda.
+     */
+    public boolean decidir(boolean vaiTer) {
+        if (!vaiTer) {
+            return cancelar();
+        }
+        if (decisaoFinal != DecisaoFinal.PENDENTE) {
+            return false;
+        }
+        decisaoFinal = DecisaoFinal.CONFIRMADO;
+        return true;
+    }
+
+    /** FR-019: cancela um ensaio pendente ou confirmado e fecha a votação; CANCELADO e REALIZADO são finais. */
+    public boolean cancelar() {
+        if (decisaoFinal == DecisaoFinal.CANCELADO || decisaoFinal == DecisaoFinal.REALIZADO) {
+            return false;
+        }
+        decisaoFinal = DecisaoFinal.CANCELADO;
         status = Status.ENCERRADA;
         return true;
     }
@@ -263,6 +400,26 @@ public class Ensaio {
 
     public @Nullable Instant lembreteEnviadoEm() {
         return lembreteEnviadoEm;
+    }
+
+    public @Nullable Instant inicioEm() {
+        return inicioEm;
+    }
+
+    public @Nullable Instant encerradoEm() {
+        return encerradoEm;
+    }
+
+    public @Nullable Instant lembrete24hEnviadoEm() {
+        return lembrete24hEnviadoEm;
+    }
+
+    public @Nullable Instant lembrete2hEnviadoEm() {
+        return lembrete2hEnviadoEm;
+    }
+
+    public List<Presenca> presencas() {
+        return List.copyOf(presencas.values());
     }
 
     public DecisaoFinal decisaoFinal() {

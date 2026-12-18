@@ -1,8 +1,15 @@
 package com.jansen.bot.rehearsal.adapters.out.persistence;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import com.jansen.bot.rehearsal.domain.Ensaio;
+import com.jansen.bot.rehearsal.domain.Presenca;
 import com.jansen.bot.rehearsal.domain.TipoEnsaio;
 import com.jansen.bot.rehearsal.domain.Voto;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,13 +21,6 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Teste de integração do adapter de persistência (T013; contracts/rehearsal-ports.md), contra
@@ -67,9 +67,16 @@ class PostgresRehearsalAdapterTest {
     @DisplayName("salvar + buscarPorId devolvem o Ensaio com todos os campos, incluindo o histórico de remarcações")
     void salvarEBuscarPorId_preservaTodosOsCampos() {
         Ensaio salvo = Ensaio.reconstituir(
-                "e1", TipoEnsaio.GERAL, "2026-09-25 19:00", "Estúdio X", CRIADO_EM, CRIADO_EM.plusSeconds(43_200),
-                Ensaio.Status.ENCERRADA, Ensaio.DecisaoFinal.CONFIRMADO,
-                List.of(new Ensaio.Remarcacao("2026-09-26 20:00", Instant.parse("2026-09-20T11:00:00Z")),
+                "e1",
+                TipoEnsaio.GERAL,
+                "2026-09-25 19:00",
+                "Estúdio X",
+                CRIADO_EM,
+                CRIADO_EM.plusSeconds(43_200),
+                Ensaio.Status.ENCERRADA,
+                Ensaio.DecisaoFinal.CONFIRMADO,
+                List.of(
+                        new Ensaio.Remarcacao("2026-09-26 20:00", Instant.parse("2026-09-20T11:00:00Z")),
                         new Ensaio.Remarcacao("2026-09-27 20:00", Instant.parse("2026-09-20T12:00:00Z"))),
                 List.of());
 
@@ -99,8 +106,16 @@ class PostgresRehearsalAdapterTest {
     void buscarComVotacaoAberta_devolveSomenteAbertos() {
         adapter.salvar(Ensaio.criar(TipoEnsaio.GERAL, "2026-09-25 19:00", "A", CRIADO_EM));
         Ensaio encerrado = Ensaio.reconstituir(
-                "encerrado", TipoEnsaio.GERAL, "2026-09-26 19:00", "B", CRIADO_EM, CRIADO_EM.plusSeconds(43_200),
-                Ensaio.Status.ENCERRADA, Ensaio.DecisaoFinal.PENDENTE, List.of(), List.of());
+                "encerrado",
+                TipoEnsaio.GERAL,
+                "2026-09-26 19:00",
+                "B",
+                CRIADO_EM,
+                CRIADO_EM.plusSeconds(43_200),
+                Ensaio.Status.ENCERRADA,
+                Ensaio.DecisaoFinal.PENDENTE,
+                List.of(),
+                List.of());
         adapter.salvar(encerrado);
 
         List<Ensaio> abertos = adapter.buscarComVotacaoAberta();
@@ -114,14 +129,31 @@ class PostgresRehearsalAdapterTest {
     @DisplayName("salvar um Ensaio com id já existente atualiza o registro, sem duplicar")
     void salvar_idExistente_atualizaSemDuplicar() {
         adapter.salvar(Ensaio.reconstituir(
-                "e2", TipoEnsaio.GERAL, "2026-09-25 19:00", "A", CRIADO_EM, CRIADO_EM.plusSeconds(43_200),
-                Ensaio.Status.VOTACAO_ABERTA, Ensaio.DecisaoFinal.PENDENTE, List.of(), List.of()));
+                "e2",
+                TipoEnsaio.GERAL,
+                "2026-09-25 19:00",
+                "A",
+                CRIADO_EM,
+                CRIADO_EM.plusSeconds(43_200),
+                Ensaio.Status.VOTACAO_ABERTA,
+                Ensaio.DecisaoFinal.PENDENTE,
+                List.of(),
+                List.of()));
 
         adapter.salvar(Ensaio.reconstituir(
-                "e2", TipoEnsaio.GERAL, "2026-09-25 19:00", "A", CRIADO_EM, CRIADO_EM.plusSeconds(43_200),
-                Ensaio.Status.ENCERRADA, Ensaio.DecisaoFinal.PENDENTE, List.of(), List.of()));
+                "e2",
+                TipoEnsaio.GERAL,
+                "2026-09-25 19:00",
+                "A",
+                CRIADO_EM,
+                CRIADO_EM.plusSeconds(43_200),
+                Ensaio.Status.ENCERRADA,
+                Ensaio.DecisaoFinal.PENDENTE,
+                List.of(),
+                List.of()));
 
-        assertEquals(Ensaio.Status.ENCERRADA, adapter.buscarPorId("e2").orElseThrow().status());
+        assertEquals(
+                Ensaio.Status.ENCERRADA, adapter.buscarPorId("e2").orElseThrow().status());
         assertTrue(adapter.buscarComVotacaoAberta().isEmpty());
     }
 
@@ -148,7 +180,8 @@ class PostgresRehearsalAdapterTest {
         ensaio.registrarVoto("11999991111", Voto.Escolha.NAO, CRIADO_EM.plusSeconds(120));
         adapter.salvar(ensaio);
 
-        assertEquals(ensaio.votos(), adapter.buscarPorId(ensaio.id()).orElseThrow().votos());
+        assertEquals(
+                ensaio.votos(), adapter.buscarPorId(ensaio.id()).orElseThrow().votos());
     }
 
     @Test
@@ -180,7 +213,9 @@ class PostgresRehearsalAdapterTest {
         adapter.salvar(geral);
 
         assertEquals(geral.id(), adapter.buscarMaisRecente(null).orElseThrow().id());
-        assertEquals(vocal.id(), adapter.buscarMaisRecente(TipoEnsaio.VOCAL).orElseThrow().id());
+        assertEquals(
+                vocal.id(),
+                adapter.buscarMaisRecente(TipoEnsaio.VOCAL).orElseThrow().id());
         assertTrue(adapter.buscarMaisRecente(TipoEnsaio.INSTRUMENTAL).isEmpty());
     }
 
@@ -203,5 +238,86 @@ class PostgresRehearsalAdapterTest {
         assertEquals("2026-09-27 19:00", relido.dataHora());
         assertTrue(relido.votos().isEmpty());
         assertEquals(1, relido.historicoRemarcacoes().size());
+    }
+
+    @Test
+    @DisplayName(
+            "T005: salvar + buscarPorId preservam inicioEm, encerradoEm, lembretes 24h/2h, REALIZADO, motivos e presenças")
+    void salvarEBuscarPorId_preservaCamposDoCicloDoEnsaio() {
+        Instant inicio = Instant.parse("2026-12-20T22:00:00Z");
+        Instant encerrado = inicio.plusSeconds(7_200);
+        Instant lembrete24 = inicio.minusSeconds(24 * 3600);
+        Instant lembrete2 = inicio.minusSeconds(2 * 3600);
+        Voto comMotivo =
+                new Voto("11999991111", "e-ciclo", Voto.Escolha.NAO, CRIADO_EM.plusSeconds(60), "vou trabalhar", false);
+        Voto aguardando = new Voto("11999992222", "e-ciclo", Voto.Escolha.NAO, CRIADO_EM.plusSeconds(120), null, true);
+        Presenca presenca = new Presenca("11999993333", inicio.plusSeconds(300));
+        Ensaio salvo = Ensaio.reconstituicao(
+                        "e-ciclo",
+                        TipoEnsaio.GERAL,
+                        "20/12/2026 19:00",
+                        "Estúdio X",
+                        CRIADO_EM,
+                        CRIADO_EM.plusSeconds(86_400),
+                        Ensaio.Status.ENCERRADA,
+                        Ensaio.DecisaoFinal.REALIZADO)
+                .votos(List.of(comMotivo, aguardando))
+                .inicioEm(inicio)
+                .encerradoEm(encerrado)
+                .lembrete24hEnviadoEm(lembrete24)
+                .lembrete2hEnviadoEm(lembrete2)
+                .presencas(List.of(presenca))
+                .build();
+
+        adapter.salvar(salvo);
+        entityManager.flush();
+        entityManager.clear();
+        Ensaio lido = adapter.buscarPorId("e-ciclo").orElseThrow();
+
+        assertEquals(inicio, lido.inicioEm());
+        assertEquals(encerrado, lido.encerradoEm());
+        assertEquals(lembrete24, lido.lembrete24hEnviadoEm());
+        assertEquals(lembrete2, lido.lembrete2hEnviadoEm());
+        assertEquals(Ensaio.DecisaoFinal.REALIZADO, lido.decisaoFinal());
+        assertEquals(List.of(comMotivo, aguardando), lido.votos());
+        assertEquals("vou trabalhar", lido.votos().get(0).motivo());
+        assertTrue(lido.votos().get(1).aguardandoMotivo());
+        assertEquals(List.of(presenca), lido.presencas());
+    }
+
+    @Test
+    @DisplayName("T021: busca o mais recente com decisão PENDENTE, filtra por tipo e ignora CONFIRMADO/CANCELADO")
+    void buscaOMaisRecenteComDecisaoPendente() {
+        assertTrue(adapter.buscarMaisRecenteComDecisaoPendente(null).isEmpty());
+
+        Ensaio vocalAntigo = Ensaio.criar(TipoEnsaio.VOCAL, "2026-09-25 19:00", "Estúdio X", CRIADO_EM);
+        Ensaio geralPendente =
+                Ensaio.criar(TipoEnsaio.GERAL, "2026-09-26 19:00", "Estúdio X", CRIADO_EM.plusSeconds(60));
+        Ensaio vocalConfirmado =
+                Ensaio.criar(TipoEnsaio.VOCAL, "2026-09-27 19:00", "Estúdio X", CRIADO_EM.plusSeconds(120));
+        Ensaio geralCancelado =
+                Ensaio.criar(TipoEnsaio.GERAL, "2026-09-28 19:00", "Estúdio X", CRIADO_EM.plusSeconds(180));
+        vocalConfirmado.decidir(true);
+        geralCancelado.cancelar();
+        adapter.salvar(vocalAntigo);
+        adapter.salvar(geralPendente);
+        adapter.salvar(vocalConfirmado);
+        adapter.salvar(geralCancelado);
+
+        assertEquals(
+                geralPendente.id(),
+                adapter.buscarMaisRecenteComDecisaoPendente(null).orElseThrow().id());
+        assertEquals(
+                vocalAntigo.id(),
+                adapter.buscarMaisRecenteComDecisaoPendente(TipoEnsaio.VOCAL)
+                        .orElseThrow()
+                        .id());
+        assertEquals(
+                geralPendente.id(),
+                adapter.buscarMaisRecenteComDecisaoPendente(TipoEnsaio.GERAL)
+                        .orElseThrow()
+                        .id());
+        assertTrue(adapter.buscarMaisRecenteComDecisaoPendente(TipoEnsaio.INSTRUMENTAL)
+                .isEmpty());
     }
 }
