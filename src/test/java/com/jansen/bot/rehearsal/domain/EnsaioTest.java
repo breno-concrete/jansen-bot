@@ -726,4 +726,149 @@ class EnsaioTest {
             assertEquals(decisao, ensaio.decisaoFinal());
         }
     }
+
+    private static final Instant RESPOSTA = CRIADO_EM.plus(Duration.ofHours(1));
+
+    @Test
+    @DisplayName("T027/FR-007: NAO com motivo grava o motivo e não fica aguardando")
+    void registrarVoto_naoComMotivo_gravaOMotivo() {
+        Ensaio ensaio = ensaioAberto();
+
+        assertTrue(ensaio.registrarVoto("a", Voto.Escolha.NAO, RESPOSTA, "vou trabalhar"));
+
+        assertEquals(
+                List.of(new Voto("a", ensaio.id(), Voto.Escolha.NAO, RESPOSTA, "vou trabalhar", false)),
+                ensaio.votos());
+    }
+
+    @Test
+    @DisplayName("T027/FR-007: o motivo do NAO é gravado sem espaços nas pontas")
+    void registrarVoto_naoComMotivo_removeEspacosDasPontas() {
+        Ensaio ensaio = ensaioAberto();
+
+        ensaio.registrarVoto("a", Voto.Escolha.NAO, RESPOSTA, "  vou trabalhar  ");
+
+        assertEquals("vou trabalhar", ensaio.votos().get(0).motivo());
+    }
+
+    @Test
+    @DisplayName("T027/FR-009: NAO sem motivo (null) fica aguardando o motivo")
+    void registrarVoto_naoSemMotivo_ficaAguardando() {
+        Ensaio ensaio = ensaioAberto();
+
+        ensaio.registrarVoto("a", Voto.Escolha.NAO, RESPOSTA, null);
+
+        assertEquals(List.of(new Voto("a", ensaio.id(), Voto.Escolha.NAO, RESPOSTA, null, true)), ensaio.votos());
+    }
+
+    @Test
+    @DisplayName("T027/FR-009: NAO com motivo em branco também fica aguardando o motivo")
+    void registrarVoto_naoComMotivoEmBranco_ficaAguardando() {
+        Ensaio ensaio = ensaioAberto();
+
+        ensaio.registrarVoto("a", Voto.Escolha.NAO, RESPOSTA, "   ");
+
+        assertEquals(List.of(new Voto("a", ensaio.id(), Voto.Escolha.NAO, RESPOSTA, null, true)), ensaio.votos());
+    }
+
+    @Test
+    @DisplayName("T027: o registrarVoto de 3 argumentos (spec-001) mantém o comportamento antigo e não pede motivo")
+    void registrarVoto_tresArgumentos_naoFicaAguardando() {
+        Ensaio ensaio = ensaioAberto();
+
+        ensaio.registrarVoto("a", Voto.Escolha.NAO, RESPOSTA);
+
+        assertFalse(ensaio.votos().get(0).aguardandoMotivo());
+    }
+
+    @Test
+    @DisplayName("T027/FR-007: SIM nunca fica aguardando motivo, nem quando um motivo é informado")
+    void registrarVoto_sim_nuncaFicaAguardando() {
+        Ensaio ensaio = ensaioAberto();
+
+        ensaio.registrarVoto("a", Voto.Escolha.SIM, RESPOSTA, null);
+        ensaio.registrarVoto("b", Voto.Escolha.SIM, RESPOSTA, "vou trabalhar");
+
+        assertEquals(
+                new Voto("a", ensaio.id(), Voto.Escolha.SIM, RESPOSTA, null, false),
+                ensaio.votos().get(0));
+        assertEquals(
+                new Voto("b", ensaio.id(), Voto.Escolha.SIM, RESPOSTA, null, false),
+                ensaio.votos().get(1));
+    }
+
+    @Test
+    @DisplayName("T027/FR-009: registrarMotivo grava o motivo, limpa a marca e mantém escolha e horário")
+    void registrarMotivo_gravaELimpaAMarca() {
+        Ensaio ensaio = ensaioAberto();
+        ensaio.registrarVoto("a", Voto.Escolha.NAO, RESPOSTA, null);
+
+        assertTrue(ensaio.registrarMotivo("a", " vou viajar "));
+
+        assertEquals(
+                List.of(new Voto("a", ensaio.id(), Voto.Escolha.NAO, RESPOSTA, "vou viajar", false)), ensaio.votos());
+    }
+
+    @Test
+    @DisplayName("T027/FR-016: com a votação encerrada, registrarMotivo devolve false e não altera o voto")
+    void registrarMotivo_votacaoEncerrada_devolveFalse() {
+        Ensaio ensaio = ensaioAberto();
+        ensaio.registrarVoto("a", Voto.Escolha.NAO, RESPOSTA, null);
+        ensaio.encerrarSeTodosVotaram(Set.of("a"));
+
+        assertFalse(ensaio.registrarMotivo("a", "vou viajar"));
+
+        assertNull(ensaio.votos().get(0).motivo());
+        assertTrue(ensaio.votos().get(0).aguardandoMotivo());
+    }
+
+    @Test
+    @DisplayName("T027/FR-009: registrarMotivo sem voto do integrante devolve false")
+    void registrarMotivo_semVoto_devolveFalse() {
+        Ensaio ensaio = ensaioAberto();
+
+        assertFalse(ensaio.registrarMotivo("a", "vou viajar"));
+
+        assertTrue(ensaio.votos().isEmpty());
+    }
+
+    @Test
+    @DisplayName("T027/FR-009: registrarMotivo com voto que não está aguardando devolve false e não muda o motivo")
+    void registrarMotivo_votoNaoAguardando_devolveFalse() {
+        Ensaio ensaio = ensaioAberto();
+        ensaio.registrarVoto("a", Voto.Escolha.NAO, RESPOSTA, "vou trabalhar");
+        ensaio.registrarVoto("b", Voto.Escolha.SIM, RESPOSTA, null);
+
+        assertFalse(ensaio.registrarMotivo("a", "outro motivo"));
+        assertFalse(ensaio.registrarMotivo("b", "outro motivo"));
+
+        assertEquals("vou trabalhar", ensaio.votos().get(0).motivo());
+        assertNull(ensaio.votos().get(1).motivo());
+    }
+
+    @Test
+    @DisplayName("T027/FR-007: o relatório traz o motivo de cada NAO de elegível (null quando não informou)")
+    void gerarRelatorio_trazOsMotivosDoNao() {
+        Ensaio ensaio = ensaioAberto();
+        ensaio.registrarVoto("a", Voto.Escolha.NAO, RESPOSTA, "vou trabalhar");
+        ensaio.registrarVoto("b", Voto.Escolha.NAO, RESPOSTA, null);
+        ensaio.registrarVoto("c", Voto.Escolha.SIM, RESPOSTA, null);
+
+        RelatorioVotacao relatorio = ensaio.gerarRelatorio(new RegraDeQuorum(), Set.of("a", "b", "c", "d"));
+
+        assertEquals(2, relatorio.motivosDoNao().size());
+        assertTrue(relatorio.motivosDoNao().contains(new MotivoDoNao("a", "vou trabalhar")));
+        assertTrue(relatorio.motivosDoNao().contains(new MotivoDoNao("b", null)));
+    }
+
+    @Test
+    @DisplayName("T027/FR-018: o NAO de quem saiu do cadastro não entra nos motivos do relatório")
+    void gerarRelatorio_motivosIgnoramQuemSaiuDoCadastro() {
+        Ensaio ensaio = ensaioAberto();
+        ensaio.registrarVoto("saiu", Voto.Escolha.NAO, RESPOSTA, "vou trabalhar");
+
+        RelatorioVotacao relatorio = ensaio.gerarRelatorio(new RegraDeQuorum(), Set.of("a"));
+
+        assertTrue(relatorio.motivosDoNao().isEmpty());
+    }
 }

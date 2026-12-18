@@ -1,5 +1,11 @@
 package com.jansen.bot.service;
 
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jansen.bot.client.EvolutionClient;
 import com.jansen.bot.model.ClaudeAction;
@@ -10,6 +16,8 @@ import com.jansen.bot.rehearsal.domain.Ensaio;
 import com.jansen.bot.rehearsal.domain.TipoEnsaio;
 import com.jansen.bot.rehearsal.domain.Voto;
 import com.jansen.bot.rehearsal.ports.RehearsalRepositoryPort;
+import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -17,43 +25,44 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.Instant;
-import java.util.List;
-
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-
 /** T024: o atalho "sim/não" sem IA passa a usar o InterpretadorDeVoto e os ensaios do Postgres (FR-004, FR-022). */
 @ExtendWith(MockitoExtension.class)
 class WebhookServiceTest {
 
     private static final String MEMBRO = "5511999991111";
 
-    @Mock private GeminiService geminiService;
-    @Mock private ActionDispatcher actionDispatcher;
-    @Mock private EvolutionClient evolutionClient;
-    @Mock private RehearsalVotingService votacao;
-    @Mock private RehearsalRepositoryPort ensaios;
+    @Mock
+    private GeminiService geminiService;
+
+    @Mock
+    private ActionDispatcher actionDispatcher;
+
+    @Mock
+    private EvolutionClient evolutionClient;
+
+    @Mock
+    private RehearsalVotingService votacao;
+
+    @Mock
+    private RehearsalRepositoryPort ensaios;
 
     private WebhookService webhook;
 
     @BeforeEach
     void setUp() {
-        webhook = new WebhookService(geminiService, actionDispatcher, evolutionClient,
-                new InterpretadorDeVoto(), votacao, ensaios);
+        webhook = new WebhookService(
+                geminiService, actionDispatcher, evolutionClient, new InterpretadorDeVoto(), votacao, ensaios);
     }
 
     @Test
-    @DisplayName("FR-022/T024: com ensaio aberto, 'sim, vocal' é voto: vai direto ao serviço, sem IA e sem resposta duplicada")
+    @DisplayName(
+            "FR-022/T024: com ensaio aberto, 'sim, vocal' é voto: vai direto ao serviço, sem IA e sem resposta duplicada")
     void votoComEnsaioAberto_vaiDiretoAoServico() throws Exception {
         ensaioAberto();
 
         webhook.processWebhook(mensagem("sim, vocal"));
 
-        verify(votacao).registrarVoto(MEMBRO, Voto.Escolha.SIM, TipoEnsaio.VOCAL);
+        verify(votacao).registrarVoto(MEMBRO, Voto.Escolha.SIM, TipoEnsaio.VOCAL, null);
         verifyNoInteractions(geminiService, actionDispatcher);
         verify(evolutionClient, never()).sendTextMessage(anyString(), anyString());
     }
@@ -97,9 +106,61 @@ class WebhookServiceTest {
         verify(evolutionClient, never()).sendTextMessage(anyString(), anyString());
     }
 
+    @Test
+    @DisplayName("T029/FR-009: com ensaio aberto, a mensagem que vira motivo não chega à IA e nada é enviado")
+    void ensaioAberto_motivoRegistrado_naoVaiParaAIA() throws Exception {
+        ensaioAberto();
+        when(votacao.registrarMotivo(MEMBRO, "vou viajar")).thenReturn(true);
+
+        webhook.processWebhook(mensagem("vou viajar"));
+
+        verifyNoInteractions(geminiService);
+        verify(evolutionClient, never()).sendTextMessage(anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("T029/FR-009: com ensaio aberto, se não há motivo aguardando (false), a mensagem vai para a IA")
+    void ensaioAberto_semMotivoAguardando_vaiParaAIA() throws Exception {
+        ensaioAberto();
+        when(votacao.registrarMotivo(MEMBRO, "oi pessoal")).thenReturn(false);
+        ClaudeAction acao = new ClaudeAction("RESPONDER", "olá", null);
+        when(geminiService.interpret(MEMBRO, "oi pessoal")).thenReturn(acao);
+        when(actionDispatcher.dispatch(MEMBRO, acao)).thenReturn("olá");
+
+        webhook.processWebhook(mensagem("oi pessoal"));
+
+        verify(evolutionClient).sendTextMessage(MEMBRO, "olá");
+    }
+
+    @Test
+    @DisplayName("T029/FR-007: 'não, vou trabalhar' é voto com motivo e nunca passa por registrarMotivo")
+    void votoComMotivo_vaiParaRegistrarVoto() throws Exception {
+        ensaioAberto();
+
+        webhook.processWebhook(mensagem("não, vou trabalhar"));
+
+        verify(votacao).registrarVoto(MEMBRO, Voto.Escolha.NAO, null, "vou trabalhar");
+        verify(votacao, never()).registrarMotivo(anyString(), anyString());
+        verifyNoInteractions(geminiService, actionDispatcher);
+        verify(evolutionClient, never()).sendTextMessage(anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("T029/FR-009: sem ensaio aberto, registrarMotivo nem é chamado")
+    void semEnsaioAberto_naoTentaRegistrarMotivo() throws Exception {
+        ClaudeAction acao = new ClaudeAction("RESPONDER", "oi", null);
+        when(geminiService.interpret(MEMBRO, "vou viajar")).thenReturn(acao);
+        when(actionDispatcher.dispatch(MEMBRO, acao)).thenReturn("oi");
+
+        webhook.processWebhook(mensagem("vou viajar"));
+
+        verify(votacao, never()).registrarMotivo(anyString(), anyString());
+    }
+
     private void ensaioAberto() {
-        when(ensaios.buscarComVotacaoAberta()).thenReturn(List.of(
-                Ensaio.criar(TipoEnsaio.VOCAL, "25/10/2026 19:00", "Estúdio X", Instant.parse("2026-10-10T10:00:00Z"))));
+        when(ensaios.buscarComVotacaoAberta())
+                .thenReturn(List.of(Ensaio.criar(
+                        TipoEnsaio.VOCAL, "25/10/2026 19:00", "Estúdio X", Instant.parse("2026-10-10T10:00:00Z"))));
     }
 
     private EvolutionWebhookPayload mensagem(String texto) throws Exception {
