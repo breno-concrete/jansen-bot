@@ -2,9 +2,7 @@ package com.jansen.bot.rehearsal.adapters.in;
 
 import com.jansen.bot.rehearsal.domain.TipoEnsaio;
 import com.jansen.bot.rehearsal.domain.Voto;
-import java.text.Normalizer;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
@@ -68,32 +66,19 @@ public class InterpretadorDeVoto {
     }
 
     private Optional<VotoInterpretado> votoEstrito(String texto, @Nullable String motivo) {
-        String limpo = normalizar(texto);
+        String limpo = TextoDeMensagem.normalizar(texto);
         for (Map.Entry<String, Voto.Escolha> frase : FRASES.entrySet()) {
             if (limpo.equals(frase.getKey())) {
                 return Optional.of(new VotoInterpretado(frase.getValue(), null, motivo));
             }
             if (limpo.startsWith(frase.getKey() + " ")) {
-                TipoEnsaio tipo = tipoDe(limpo.substring(frase.getKey().length() + 1));
+                TipoEnsaio tipo =
+                        TextoDeMensagem.tipoDe(limpo.substring(frase.getKey().length() + 1));
                 if (tipo != null) {
                     return Optional.of(new VotoInterpretado(frase.getValue(), tipo, motivo));
                 }
             }
         }
         return Optional.empty();
-    }
-
-    private String normalizar(String texto) {
-        String semAcento = Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
-        return semAcento.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim();
-    }
-
-    private @Nullable TipoEnsaio tipoDe(String palavra) {
-        for (TipoEnsaio tipo : TipoEnsaio.values()) {
-            if (tipo.name().toLowerCase(Locale.ROOT).equals(palavra)) {
-                return tipo;
-            }
-        }
-        return null;
     }
 }

@@ -140,20 +140,20 @@ encerrar com ≥ 50% e conferir confirmação automática.
 
 ### Tests
 
-- [ ] T037 [P] [US4] Em `test/rehearsal/domain/EnsaioTest.java`: `registrarChegada` devolve `REGISTRADA` dentro de `[inicioEm − 30 min, encerramento)`; `FORA_DA_JANELA` antes/depois; `NAO_CONFIRMOU` para quem não votou SIM; `JA_REGISTRADA` mantém o primeiro horário; ensaio `CANCELADO` ou `inicioEm` nulo → `FORA_DA_JANELA`.
-- [ ] T038 [P] [US4] Criar `test/rehearsal/adapters/in/InterpretadorDeComandoTest.java`: `"cheguei"`, `"Cheguei!"`, `"cheguei, tô estacionando"`, `"cheguei vocal"` → CHEGUEI (com tipo opcional); `"acabou"`, `"ACABOU."` → ACABOU; `"cheguei?"`, `"quem chegou?"`, `"acabou o ensaio?"` → vazio.
-- [ ] T039 [P] [US4] Em `test/rehearsal/application/RehearsalLifecycleServiceTest.java`: resposta de cada resultado (com o horário quando registra); sem ensaio confirmado na janela → "não há ensaio acontecendo agora"; líder → não registra (FR-026); duas janelas ao mesmo tempo sem tipo → pergunta qual.
-- [ ] T040 [P] [US4] Em `test/service/WebhookServiceTest.java`: `cheguei` vai para o serviço novo antes da IA. Criar `test/service/ActionDispatcherChegadaTest.java`: `REGISTRAR_CHEGADA` vai para o `RehearsalLifecycleService` (não mais para o `ArrivalService`).
-- [ ] T041 [US4] **Gate**: Breno revisa T037–T040 e os textos (chegada registrada, já registrada, fora da janela, não confirmou, qual ensaio); commit; lock.
+- [x] T037 [P] [US4] Em `test/rehearsal/domain/EnsaioTest.java`: `registrarChegada` devolve `REGISTRADA` dentro de `[inicioEm − 30 min, encerramento)`; `FORA_DA_JANELA` antes/depois; `NAO_CONFIRMOU` para quem não votou SIM; `JA_REGISTRADA` mantém o primeiro horário; ensaio `CANCELADO` ou `inicioEm` nulo → `FORA_DA_JANELA`.
+- [x] T038 [P] [US4] Criar `test/rehearsal/adapters/in/InterpretadorDeComandoTest.java`: `"cheguei"`, `"Cheguei!"`, `"cheguei, tô estacionando"`, `"cheguei vocal"` → CHEGUEI (com tipo opcional); `"acabou"`, `"ACABOU."` → ACABOU; `"cheguei?"`, `"quem chegou?"`, `"acabou o ensaio?"` → vazio.
+- [x] T039 [P] [US4] Em `test/rehearsal/application/RehearsalLifecycleServiceTest.java`: resposta de cada resultado (com o horário quando registra); sem ensaio confirmado na janela → "não há ensaio acontecendo agora"; líder → não registra (FR-026); duas janelas ao mesmo tempo sem tipo → pergunta qual.
+- [x] T040 [P] [US4] Em `test/service/WebhookServiceTest.java`: `cheguei` vai para o serviço novo antes da IA. Criar `test/service/ActionDispatcherChegadaTest.java`: `REGISTRAR_CHEGADA` vai para o `RehearsalLifecycleService` (não mais para o `ArrivalService`).
+- [x] T041 [US4] **Gate**: Breno revisa T037–T040 e os textos (chegada registrada, já registrada, fora da janela, não confirmou, qual ensaio); commit; lock.
 
 ### Implementation
 
-- [ ] T042 [US4] `main/rehearsal/domain/Ensaio.java`: `registrarChegada` e o enum `ResultadoChegada`.
-- [ ] T043 [US4] `RehearsalRepositoryPort.buscarConfirmados()` + adapter/JPA.
-- [ ] T044 [P] [US4] Criar `main/rehearsal/adapters/in/InterpretadorDeComando.java` (`@Component`, mesma normalização do `InterpretadorDeVoto`).
-- [ ] T045 [US4] `RehearsalLifecycleService.registrarChegada(telefone, @Nullable TipoEnsaio)`.
-- [ ] T046 [US4] `WebhookService` (atalho `cheguei`) e `ActionDispatcher` (`REGISTRAR_CHEGADA`).
-- [ ] T047 [US4] Remover lock, `./mvnw spotless:apply`, `./mvnw test` verde.
+- [x] T042 [US4] `main/rehearsal/domain/Ensaio.java`: `registrarChegada` e o enum `ResultadoChegada`.
+- [x] T043 [US4] `RehearsalRepositoryPort.buscarConfirmados()` + adapter/JPA.
+- [x] T044 [P] [US4] Criar `main/rehearsal/adapters/in/InterpretadorDeComando.java` (`@Component`, mesma normalização do `InterpretadorDeVoto`).
+- [x] T045 [US4] `RehearsalLifecycleService.registrarChegada(telefone, @Nullable TipoEnsaio)`.
+- [x] T046 [US4] `WebhookService` (atalho `cheguei`) e `ActionDispatcher` (`REGISTRAR_CHEGADA`).
+- [x] T047 [US4] Remover lock, `./mvnw spotless:apply`, `./mvnw test` verde.
 
 **Checkpoint**: chegada registrada no Postgres; base da pontualidade (spec 008).
 

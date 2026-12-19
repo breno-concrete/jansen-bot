@@ -26,4 +26,7 @@ public interface RehearsalRepositoryPort {
 
     /** Ensaios com votação aberta em que o voto do integrante (telefone normalizado) aguarda o motivo (FR-009). */
     List<Ensaio> buscarAguardandoMotivo(String integranteId);
+
+    /** Ensaios com {@code decisaoFinal == CONFIRMADO}, em qualquer status da votação (FR-012). */
+    List<Ensaio> buscarConfirmados();
 }
