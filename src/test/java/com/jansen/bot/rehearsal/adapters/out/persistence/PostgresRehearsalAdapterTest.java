@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.jansen.bot.rehearsal.domain.Ensaio;
 import com.jansen.bot.rehearsal.domain.Presenca;
+import com.jansen.bot.rehearsal.domain.ResultadoChegada;
 import com.jansen.bot.rehearsal.domain.TipoEnsaio;
 import com.jansen.bot.rehearsal.domain.Voto;
 import java.time.Instant;
@@ -361,5 +362,71 @@ class PostgresRehearsalAdapterTest {
         assertEquals(ensaio.votos(), lido.votos());
         assertEquals("vou trabalhar", lido.votos().get(0).motivo());
         assertTrue(lido.votos().get(1).aguardandoMotivo());
+    }
+
+    @Test
+    @DisplayName("T040/FR-012: buscarConfirmados traz só os CONFIRMADO, em qualquer status da votação")
+    void buscarConfirmados_trazSoOsConfirmados() {
+        Ensaio pendente = Ensaio.criar(TipoEnsaio.VOCAL, "2026-09-25 19:00", "A", CRIADO_EM);
+        Ensaio confirmadoComVotacaoAberta = Ensaio.criar(TipoEnsaio.GERAL, "2026-09-26 19:00", "B", CRIADO_EM);
+        confirmadoComVotacaoAberta.decidir(true);
+        Ensaio confirmadoEncerrado = Ensaio.criar(TipoEnsaio.INSTRUMENTAL, "2026-09-27 19:00", "C", CRIADO_EM);
+        confirmadoEncerrado.decidir(true);
+        confirmadoEncerrado.encerrarPorPrazo(Set.of(), CRIADO_EM.plusSeconds(24 * 3600));
+        Ensaio cancelado = Ensaio.criar(TipoEnsaio.VOCAL, "2026-09-28 19:00", "D", CRIADO_EM);
+        cancelado.cancelar();
+        Ensaio realizado = Ensaio.reconstituicao(
+                        "realizado",
+                        TipoEnsaio.GERAL,
+                        "2026-09-29 19:00",
+                        "E",
+                        CRIADO_EM,
+                        CRIADO_EM.plusSeconds(86_400),
+                        Ensaio.Status.ENCERRADA,
+                        Ensaio.DecisaoFinal.REALIZADO)
+                .build();
+        adapter.salvar(pendente);
+        adapter.salvar(confirmadoComVotacaoAberta);
+        adapter.salvar(confirmadoEncerrado);
+        adapter.salvar(cancelado);
+        adapter.salvar(realizado);
+
+        List<Ensaio> confirmados = adapter.buscarConfirmados();
+
+        assertEquals(
+                Set.of(confirmadoComVotacaoAberta.id(), confirmadoEncerrado.id()),
+                confirmados.stream().map(Ensaio::id).collect(java.util.stream.Collectors.toSet()));
+        assertEquals(2, confirmados.size());
+    }
+
+    @Test
+    @DisplayName("T040/FR-012: buscarConfirmados sem nenhum ensaio confirmado devolve lista vazia")
+    void buscarConfirmados_semConfirmados_devolveVazio() {
+        adapter.salvar(Ensaio.criar(TipoEnsaio.VOCAL, "2026-09-25 19:00", "A", CRIADO_EM));
+
+        assertTrue(adapter.buscarConfirmados().isEmpty());
+    }
+
+    @Test
+    @DisplayName("T040/FR-012: a chegada registrada vai e volta do banco com o horário (precisão de microssegundos)")
+    void salvarEBuscarPorId_preservaAChegadaComOHorario() {
+        String integrante = "1199991111";
+        Instant chegada = Instant.parse("2026-12-20T22:05:07.123456Z");
+        Ensaio ensaio = Ensaio.criar(TipoEnsaio.VOCAL, "20/12/2026 19:00", "Estúdio X", CRIADO_EM);
+        ensaio.registrarVoto(integrante, Voto.Escolha.SIM, CRIADO_EM.plusSeconds(60));
+        ensaio.decidir(true);
+        assertEquals(Ensaio.Status.VOTACAO_ABERTA, ensaio.status());
+        assertEquals(ResultadoChegada.REGISTRADA, ensaio.registrarChegada(integrante, chegada));
+
+        adapter.salvar(ensaio);
+        entityManager.flush();
+        entityManager.clear();
+        Ensaio lido = adapter.buscarConfirmados().stream()
+                .filter(e -> e.id().equals(ensaio.id()))
+                .findFirst()
+                .orElseThrow();
+
+        assertEquals(List.of(new Presenca(integrante, chegada)), lido.presencas());
+        assertEquals(chegada, lido.presencaDe(integrante).orElseThrow().chegouEm());
     }
 }
