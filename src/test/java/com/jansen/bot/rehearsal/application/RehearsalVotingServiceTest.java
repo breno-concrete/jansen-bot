@@ -587,6 +587,13 @@ class RehearsalVotingServiceTest {
         }
 
         @Override
+        public List<Ensaio> buscarConfirmados() {
+            return salvos.stream()
+                    .filter(e -> e.decisaoFinal() == Ensaio.DecisaoFinal.CONFIRMADO)
+                    .toList();
+        }
+
+        @Override
         public Optional<Ensaio> buscarMaisRecente(TipoEnsaio tipo) {
             return salvos.stream()
                     .filter(e -> tipo == null || e.tipo() == tipo)
