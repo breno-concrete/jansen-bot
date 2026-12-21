@@ -1,8 +1,14 @@
 package com.jansen.bot.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jansen.bot.client.EvolutionClient;
 import com.jansen.bot.config.AppProperties;
+import com.jansen.bot.exception.DataHoraInvalidaException;
 import com.jansen.bot.exception.EnsaioNaoEncontradoException;
 import com.jansen.bot.exception.NaoAutorizadoException;
 import com.jansen.bot.model.ClaudeAction;
@@ -10,20 +16,14 @@ import com.jansen.bot.rehearsal.application.RehearsalVotingService;
 import com.jansen.bot.rehearsal.domain.Ensaio;
 import com.jansen.bot.rehearsal.domain.TipoEnsaio;
 import com.jansen.bot.repository.GoogleSheetsRepository;
+import java.time.Instant;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.time.Instant;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 
 /** T051: REMARCAR_ENSAIO passa pelo RehearsalVotingService (FR-013, FR-015). */
 @ExtendWith(MockitoExtension.class)
@@ -32,19 +32,41 @@ class ActionDispatcherRemarcarEnsaioTest {
     private static final String LIDER = "5511999990000";
     private static final String DATA_HORA = "08/11/2026 19:00";
 
-    @Mock private RehearsalVotingService votacao;
-    @Mock private RehearsalService rehearsalService;
-    @Mock private BroadcastService broadcastService;
-    @Mock private GoogleSheetsRepository repository;
-    @Mock private EvolutionClient evolutionClient;
-    @Mock private AppProperties properties;
-    @Mock private ShowService showService;
-    @Mock private ArrivalService arrivalService;
-    @Mock private MemberOfMonthService memberOfMonthService;
-    @Mock private MusicSuggestionService musicSuggestionService;
-    @Mock private RehearsalCounterService rehearsalCounterService;
+    @Mock
+    private RehearsalVotingService votacao;
 
-    @InjectMocks private ActionDispatcher dispatcher;
+    @Mock
+    private RehearsalService rehearsalService;
+
+    @Mock
+    private BroadcastService broadcastService;
+
+    @Mock
+    private GoogleSheetsRepository repository;
+
+    @Mock
+    private EvolutionClient evolutionClient;
+
+    @Mock
+    private AppProperties properties;
+
+    @Mock
+    private ShowService showService;
+
+    @Mock
+    private ArrivalService arrivalService;
+
+    @Mock
+    private MemberOfMonthService memberOfMonthService;
+
+    @Mock
+    private MusicSuggestionService musicSuggestionService;
+
+    @Mock
+    private RehearsalCounterService rehearsalCounterService;
+
+    @InjectMocks
+    private ActionDispatcher dispatcher;
 
     @Test
     @DisplayName("FR-013: com tipo, remarca aquele tipo e a resposta diz qual ensaio foi remarcado")
@@ -73,9 +95,20 @@ class ActionDispatcherRemarcarEnsaioTest {
     void remarcar_semDataHora() {
         String resposta = dispatcher.dispatch(LIDER, acao("", ""));
 
-        assertEquals("Não consegui entender a nova data e o horário. Pode mandar de novo? Exemplo: 25/10 às 19:00.",
+        assertEquals(
+                "Não consegui entender a nova data e o horário. Pode mandar de novo? Exemplo: 25/10 às 19:00.",
                 resposta);
         verifyNoInteractions(votacao);
+    }
+
+    @Test
+    @DisplayName("T006: data que o serviço não consegue entender pede esclarecimento")
+    void remarcar_dataInvalida_pedeEsclarecimento() {
+        when(votacao.remarcar(any(), any(), any())).thenThrow(new DataHoraInvalidaException("amanhã"));
+
+        assertEquals(
+                "Não consegui entender a nova data e o horário. Pode mandar de novo? Exemplo: 25/10 às 19:00.",
+                dispatcher.dispatch(LIDER, acao("", "amanhã")));
     }
 
     @Test
@@ -83,7 +116,8 @@ class ActionDispatcherRemarcarEnsaioTest {
     void remarcar_naoLider() {
         when(votacao.remarcar(any(), any(), any())).thenThrow(new NaoAutorizadoException("não"));
 
-        assertEquals("Só admin pode remarcar ensaio, beleza?", dispatcher.dispatch("5511999991111", acao("", DATA_HORA)));
+        assertEquals(
+                "Só admin pode remarcar ensaio, beleza?", dispatcher.dispatch("5511999991111", acao("", DATA_HORA)));
     }
 
     @Test
@@ -122,7 +156,8 @@ class ActionDispatcherRemarcarEnsaioTest {
     }
 
     private ClaudeAction status(String tipoEnsaio) {
-        String json = "{\"acao\":\"STATUS_PRESENCA\",\"resposta\":\"ok\",\"dados\":{\"tipo_ensaio\":\"" + tipoEnsaio + "\"}}";
+        String json =
+                "{\"acao\":\"STATUS_PRESENCA\",\"resposta\":\"ok\",\"dados\":{\"tipo_ensaio\":\"" + tipoEnsaio + "\"}}";
         try {
             return new ObjectMapper().readValue(json, ClaudeAction.class);
         } catch (Exception e) {

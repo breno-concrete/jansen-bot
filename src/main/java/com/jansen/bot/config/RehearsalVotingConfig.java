@@ -1,5 +1,6 @@
 package com.jansen.bot.config;
 
+import com.jansen.bot.rehearsal.application.RehearsalLifecycleService;
 import com.jansen.bot.rehearsal.application.RehearsalVotingService;
 import com.jansen.bot.rehearsal.ports.ClockPort;
 import com.jansen.bot.rehearsal.ports.IntegranteRepositoryPort;
@@ -14,11 +15,21 @@ import org.springframework.context.annotation.Configuration;
 public class RehearsalVotingConfig {
 
     @Bean
-    public RehearsalVotingService rehearsalVotingService(RehearsalRepositoryPort repositorio,
-                                                         NotificationPort notificacao,
-                                                         ClockPort relogio,
-                                                         LeaderPolicyPort politicaDeLider,
-                                                         IntegranteRepositoryPort integrantes) {
+    public RehearsalVotingService rehearsalVotingService(
+            RehearsalRepositoryPort repositorio,
+            NotificationPort notificacao,
+            ClockPort relogio,
+            LeaderPolicyPort politicaDeLider,
+            IntegranteRepositoryPort integrantes) {
         return new RehearsalVotingService(repositorio, notificacao, relogio, politicaDeLider, integrantes);
+    }
+
+    @Bean
+    public RehearsalLifecycleService rehearsalLifecycleService(
+            RehearsalRepositoryPort repositorio,
+            NotificationPort notificacao,
+            LeaderPolicyPort politicaDeLider,
+            IntegranteRepositoryPort integrantes) {
+        return new RehearsalLifecycleService(repositorio, notificacao, politicaDeLider, integrantes);
     }
 }

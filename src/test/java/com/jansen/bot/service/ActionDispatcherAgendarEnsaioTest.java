@@ -1,8 +1,16 @@
 package com.jansen.bot.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jansen.bot.client.EvolutionClient;
 import com.jansen.bot.config.AppProperties;
+import com.jansen.bot.exception.DataHoraInvalidaException;
 import com.jansen.bot.exception.NaoAutorizadoException;
 import com.jansen.bot.model.ClaudeAction;
 import com.jansen.bot.rehearsal.application.RehearsalVotingService;
@@ -15,13 +23,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-
 /** T023: AGENDAR_ENSAIO passa a criar o ensaio pelo RehearsalVotingService (FR-001, FR-002, FR-019). */
 @ExtendWith(MockitoExtension.class)
 class ActionDispatcherAgendarEnsaioTest {
@@ -29,19 +30,41 @@ class ActionDispatcherAgendarEnsaioTest {
     private static final String LIDER = "5511999990000";
     private static final String DATA_HORA = "25/10/2026 19:00";
 
-    @Mock private RehearsalVotingService votacao;
-    @Mock private RehearsalService rehearsalService;
-    @Mock private BroadcastService broadcastService;
-    @Mock private GoogleSheetsRepository repository;
-    @Mock private EvolutionClient evolutionClient;
-    @Mock private AppProperties properties;
-    @Mock private ShowService showService;
-    @Mock private ArrivalService arrivalService;
-    @Mock private MemberOfMonthService memberOfMonthService;
-    @Mock private MusicSuggestionService musicSuggestionService;
-    @Mock private RehearsalCounterService rehearsalCounterService;
+    @Mock
+    private RehearsalVotingService votacao;
 
-    @InjectMocks private ActionDispatcher dispatcher;
+    @Mock
+    private RehearsalService rehearsalService;
+
+    @Mock
+    private BroadcastService broadcastService;
+
+    @Mock
+    private GoogleSheetsRepository repository;
+
+    @Mock
+    private EvolutionClient evolutionClient;
+
+    @Mock
+    private AppProperties properties;
+
+    @Mock
+    private ShowService showService;
+
+    @Mock
+    private ArrivalService arrivalService;
+
+    @Mock
+    private MemberOfMonthService memberOfMonthService;
+
+    @Mock
+    private MusicSuggestionService musicSuggestionService;
+
+    @Mock
+    private RehearsalCounterService rehearsalCounterService;
+
+    @InjectMocks
+    private ActionDispatcher dispatcher;
 
     @Test
     @DisplayName("FR-019/T023: AGENDAR_ENSAIO com tipo cria o ensaio daquele tipo pelo serviço novo")
@@ -74,7 +97,21 @@ class ActionDispatcherAgendarEnsaioTest {
         String resposta = dispatcher.dispatch(LIDER, acao);
 
         verify(votacao, org.mockito.Mockito.never()).criarEnsaio(anyString(), any(), anyString(), anyString());
-        assertEquals("Não consegui entender a data e o horário do ensaio. Pode mandar de novo? Exemplo: 25/10 às 19:00.",
+        assertEquals(
+                "Não consegui entender a data e o horário do ensaio. Pode mandar de novo? Exemplo: 25/10 às 19:00.",
+                resposta);
+    }
+
+    @Test
+    @DisplayName("T006: data que o serviço não consegue entender pede esclarecimento")
+    void agendarEnsaio_dataInvalida_pedeEsclarecimento() {
+        when(votacao.criarEnsaio(anyString(), any(), anyString(), anyString()))
+                .thenThrow(new DataHoraInvalidaException("amanhã"));
+
+        String resposta = dispatcher.dispatch(LIDER, acao("vocal", "amanhã"));
+
+        assertEquals(
+                "Não consegui entender a data e o horário do ensaio. Pode mandar de novo? Exemplo: 25/10 às 19:00.",
                 resposta);
     }
 
