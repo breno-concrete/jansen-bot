@@ -12,6 +12,8 @@ interface EnsaioJpaRepository extends JpaRepository<EnsaioJpaEntity, String> {
 
     List<EnsaioJpaEntity> findByStatus(Ensaio.Status status);
 
+    List<EnsaioJpaEntity> findByDecisaoFinal(Ensaio.DecisaoFinal decisaoFinal);
+
     Optional<EnsaioJpaEntity> findFirstByOrderByCriadoEmDesc();
 
     Optional<EnsaioJpaEntity> findFirstByTipoOrderByCriadoEmDesc(TipoEnsaio tipo);

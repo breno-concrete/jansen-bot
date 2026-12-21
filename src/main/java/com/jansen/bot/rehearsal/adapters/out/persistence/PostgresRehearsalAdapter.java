@@ -41,6 +41,14 @@ public class PostgresRehearsalAdapter implements RehearsalRepositoryPort {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Ensaio> buscarConfirmados() {
+        return repository.findByDecisaoFinal(Ensaio.DecisaoFinal.CONFIRMADO).stream()
+                .map(EnsaioJpaEntity::paraDominio)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<Ensaio> buscarMaisRecente(@Nullable TipoEnsaio tipo) {
         Optional<EnsaioJpaEntity> ensaio = tipo == null
                 ? repository.findFirstByOrderByCriadoEmDesc()

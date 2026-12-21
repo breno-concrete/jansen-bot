@@ -127,6 +127,22 @@ polling, quórum em aritmética inteira).
   Antes de remover: conferir no Sheets que não há ensaio `AGENDADO` pendente.
 - **Rationale**: Strangler Fig (D2): o legado sai quando o último caso de uso dele migrou.
 
+## D17 — Detalhes da chegada (US4)
+
+- **Decision**:
+  - Fim da janela: `inicioEm + 3h` (FR-018) mesmo que o scheduler ainda não tenha encerrado o
+    ensaio. Remarcar limpa as presenças: a janela passa a valer para a nova data.
+  - Uma chegada por vez (`ReentrantLock` no `RehearsalLifecycleService`): `salvar` regrava o
+    ensaio inteiro, então dois `cheguei` simultâneos se sobrescreveriam (mesmo risco da P-036) e
+    quem recebeu "registrada" ficaria com falta. Vale porque o bot roda numa instância só.
+  - Dois ensaios do **mesmo** tipo na janela: vale o que começou primeiro (perguntar o tipo não
+    desempataria). Tipo informado sem ensaio daquele tipo na janela: não registra em outro.
+  - `?` na mensagem nunca é comando. O tipo só conta logo depois de `cheguei`
+    ("cheguei no ensaio geral" sim; "cheguei com o vocal" não).
+- **Rationale**: a presença alimenta a pontuação (spec 008); na dúvida, não grava dado errado.
+- **Efeito conhecido**: a chegada nova vai só para o Postgres. O ranking de pontualidade do
+  relatório mensal ainda lê as chegadas do Sheets e fica sem dados novos até as specs 008/009.
+
 ## Resumo
 
 Nenhuma dúvida aberta. As duas decisões de comportamento que surgiram no plano (D9 e D13)

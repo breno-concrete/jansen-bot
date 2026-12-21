@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
@@ -23,6 +24,12 @@ public class Ensaio {
 
     /** Antecedência do lembrete em relação ao fim do prazo (FR-008). */
     private static final Duration ANTECEDENCIA_LEMBRETE = Duration.ofHours(1);
+
+    /** Quanto antes do horário marcado a janela de chegada abre (FR-013). */
+    private static final Duration ANTECEDENCIA_CHEGADA = Duration.ofMinutes(30);
+
+    /** Sem "acabou", o ensaio termina este tempo depois do horário marcado (FR-018). */
+    private static final Duration DURACAO_MAXIMA = Duration.ofHours(3);
 
     public enum Status {
         VOTACAO_ABERTA,
@@ -316,6 +323,7 @@ public class Ensaio {
         decisaoFinal = DecisaoFinal.PENDENTE;
         lembreteEnviadoEm = null;
         votos.clear();
+        presencas.clear(); // a janela de chegada passa a valer para a nova data
         historicoRemarcacoes.add(new Remarcacao(data.texto(), agora));
     }
 
@@ -379,6 +387,41 @@ public class Ensaio {
         decisaoFinal = DecisaoFinal.CANCELADO;
         status = Status.ENCERRADA;
         return true;
+    }
+
+    /**
+     * FR-013: de 30 min antes do horário marcado até o encerramento. Sem "acabou", o encerramento é 3h
+     * depois do início (FR-018), mesmo que o agendador ainda não tenha rodado.
+     */
+    public boolean janelaDeChegadaAberta(Instant agora) {
+        if (decisaoFinal != DecisaoFinal.CONFIRMADO || inicioEm == null) {
+            return false;
+        }
+        return !agora.isBefore(inicioEm.minus(ANTECEDENCIA_CHEGADA)) && agora.isBefore(inicioEm.plus(DURACAO_MAXIMA));
+    }
+
+    /** FR-012 a FR-015: registra a chegada de quem votou SIM, dentro da janela; a primeira é a que vale. */
+    public ResultadoChegada registrarChegada(String integranteId, Instant agora) {
+        if (!janelaDeChegadaAberta(agora)) {
+            return ResultadoChegada.FORA_DA_JANELA;
+        }
+        if (!votouSim(integranteId)) {
+            return ResultadoChegada.NAO_CONFIRMOU;
+        }
+        if (presencas.containsKey(integranteId)) {
+            return ResultadoChegada.JA_REGISTRADA;
+        }
+        presencas.put(integranteId, new Presenca(integranteId, agora));
+        return ResultadoChegada.REGISTRADA;
+    }
+
+    public boolean votouSim(String integranteId) {
+        Voto voto = votos.get(integranteId);
+        return voto != null && voto.escolha() == Voto.Escolha.SIM;
+    }
+
+    public Optional<Presenca> presencaDe(String integranteId) {
+        return Optional.ofNullable(presencas.get(integranteId));
     }
 
     /**

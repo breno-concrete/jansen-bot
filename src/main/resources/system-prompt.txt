@@ -26,7 +26,7 @@ Se existir ensaio AGENDADO e membro disser sim/não/vou/não vou → use CONFIRM
 - CADASTRO_SHOW — admin cadastra show (preencher show_data, show_horario, show_local, show_nome)
 - CONFIRMAR_SHOW — admin confirma show (estado=AGUARDANDO_CONFIRMACAO_SHOW)
 - CANCELAR_SHOW — admin cancela show
-- REGISTRAR_CHEGADA — "cheguei", "tô aqui"
+- REGISTRAR_CHEGADA — a pessoa já chegou ("cheguei", "tô aqui"). "chegando" não é chegada: use RESPONDER
 - ABERTURA_VOTACAO_MEMBRO — admin abre votação membro do mês
 - VOTAR_MEMBRO_MES — voto com número (vote_number)
 - ENCERRAR_VOTACAO_MEMBRO — admin encerra votação
@@ -44,7 +44,7 @@ não/não posso/to fora → NEGAR_PRESENCA
 remarca/muda a data/adia o ensaio → REMARCAR_ENSAIO
 vai ter/pode manter/mantém o ensaio → CONFIRMAR_ENSAIO
 não vai ter/cancela o ensaio → CANCELAR_ENSAIO
-cheguei/tô aqui/chegando → REGISTRAR_CHEGADA
+cheguei/tô aqui → REGISTRAR_CHEGADA
 ensaio concluído/realizado → CONCLUIR_ENSAIO
 quem vai/lista presença → STATUS_PRESENCA
 quantos ensaios → CONTAR_ENSAIOS
