@@ -23,4 +23,10 @@ public interface RehearsalRepositoryPort {
 
     /** Ensaio criado por último com {@code decisaoFinal == PENDENTE}, em qualquer status; {@code tipo} null não filtra (FR-005). */
     Optional<Ensaio> buscarMaisRecenteComDecisaoPendente(@Nullable TipoEnsaio tipo);
+
+    /** Ensaios com votação aberta em que o voto do integrante (telefone normalizado) aguarda o motivo (FR-009). */
+    List<Ensaio> buscarAguardandoMotivo(String integranteId);
+
+    /** Ensaios com {@code decisaoFinal == CONFIRMADO}, em qualquer status da votação (FR-012). */
+    List<Ensaio> buscarConfirmados();
 }

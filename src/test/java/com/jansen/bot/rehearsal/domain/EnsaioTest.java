@@ -7,9 +7,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class EnsaioTest {
 
@@ -725,5 +729,356 @@ class EnsaioTest {
 
             assertEquals(decisao, ensaio.decisaoFinal());
         }
+    }
+
+    private static final Instant RESPOSTA = CRIADO_EM.plus(Duration.ofHours(1));
+
+    @Test
+    @DisplayName("T027/FR-007: NAO com motivo grava o motivo e não fica aguardando")
+    void registrarVoto_naoComMotivo_gravaOMotivo() {
+        Ensaio ensaio = ensaioAberto();
+
+        assertTrue(ensaio.registrarVoto("a", Voto.Escolha.NAO, RESPOSTA, "vou trabalhar"));
+
+        assertEquals(
+                List.of(new Voto("a", ensaio.id(), Voto.Escolha.NAO, RESPOSTA, "vou trabalhar", false)),
+                ensaio.votos());
+    }
+
+    @Test
+    @DisplayName("T027/FR-007: o motivo do NAO é gravado sem espaços nas pontas")
+    void registrarVoto_naoComMotivo_removeEspacosDasPontas() {
+        Ensaio ensaio = ensaioAberto();
+
+        ensaio.registrarVoto("a", Voto.Escolha.NAO, RESPOSTA, "  vou trabalhar  ");
+
+        assertEquals("vou trabalhar", ensaio.votos().get(0).motivo());
+    }
+
+    @Test
+    @DisplayName("T027/FR-009: NAO sem motivo (null) fica aguardando o motivo")
+    void registrarVoto_naoSemMotivo_ficaAguardando() {
+        Ensaio ensaio = ensaioAberto();
+
+        ensaio.registrarVoto("a", Voto.Escolha.NAO, RESPOSTA, null);
+
+        assertEquals(List.of(new Voto("a", ensaio.id(), Voto.Escolha.NAO, RESPOSTA, null, true)), ensaio.votos());
+    }
+
+    @Test
+    @DisplayName("T027/FR-009: NAO com motivo em branco também fica aguardando o motivo")
+    void registrarVoto_naoComMotivoEmBranco_ficaAguardando() {
+        Ensaio ensaio = ensaioAberto();
+
+        ensaio.registrarVoto("a", Voto.Escolha.NAO, RESPOSTA, "   ");
+
+        assertEquals(List.of(new Voto("a", ensaio.id(), Voto.Escolha.NAO, RESPOSTA, null, true)), ensaio.votos());
+    }
+
+    @Test
+    @DisplayName("T027: o registrarVoto de 3 argumentos (spec-001) mantém o comportamento antigo e não pede motivo")
+    void registrarVoto_tresArgumentos_naoFicaAguardando() {
+        Ensaio ensaio = ensaioAberto();
+
+        ensaio.registrarVoto("a", Voto.Escolha.NAO, RESPOSTA);
+
+        assertFalse(ensaio.votos().get(0).aguardandoMotivo());
+    }
+
+    @Test
+    @DisplayName("T027/FR-007: SIM nunca fica aguardando motivo, nem quando um motivo é informado")
+    void registrarVoto_sim_nuncaFicaAguardando() {
+        Ensaio ensaio = ensaioAberto();
+
+        ensaio.registrarVoto("a", Voto.Escolha.SIM, RESPOSTA, null);
+        ensaio.registrarVoto("b", Voto.Escolha.SIM, RESPOSTA, "vou trabalhar");
+
+        assertEquals(
+                new Voto("a", ensaio.id(), Voto.Escolha.SIM, RESPOSTA, null, false),
+                ensaio.votos().get(0));
+        assertEquals(
+                new Voto("b", ensaio.id(), Voto.Escolha.SIM, RESPOSTA, null, false),
+                ensaio.votos().get(1));
+    }
+
+    @Test
+    @DisplayName("T027/FR-009: registrarMotivo grava o motivo, limpa a marca e mantém escolha e horário")
+    void registrarMotivo_gravaELimpaAMarca() {
+        Ensaio ensaio = ensaioAberto();
+        ensaio.registrarVoto("a", Voto.Escolha.NAO, RESPOSTA, null);
+
+        assertTrue(ensaio.registrarMotivo("a", " vou viajar "));
+
+        assertEquals(
+                List.of(new Voto("a", ensaio.id(), Voto.Escolha.NAO, RESPOSTA, "vou viajar", false)), ensaio.votos());
+    }
+
+    @Test
+    @DisplayName("T027/FR-016: com a votação encerrada, registrarMotivo devolve false e não altera o voto")
+    void registrarMotivo_votacaoEncerrada_devolveFalse() {
+        Ensaio ensaio = ensaioAberto();
+        ensaio.registrarVoto("a", Voto.Escolha.NAO, RESPOSTA, null);
+        ensaio.encerrarSeTodosVotaram(Set.of("a"));
+
+        assertFalse(ensaio.registrarMotivo("a", "vou viajar"));
+
+        assertNull(ensaio.votos().get(0).motivo());
+        assertTrue(ensaio.votos().get(0).aguardandoMotivo());
+    }
+
+    @Test
+    @DisplayName("T027/FR-009: registrarMotivo sem voto do integrante devolve false")
+    void registrarMotivo_semVoto_devolveFalse() {
+        Ensaio ensaio = ensaioAberto();
+
+        assertFalse(ensaio.registrarMotivo("a", "vou viajar"));
+
+        assertTrue(ensaio.votos().isEmpty());
+    }
+
+    @Test
+    @DisplayName("T027/FR-009: registrarMotivo com voto que não está aguardando devolve false e não muda o motivo")
+    void registrarMotivo_votoNaoAguardando_devolveFalse() {
+        Ensaio ensaio = ensaioAberto();
+        ensaio.registrarVoto("a", Voto.Escolha.NAO, RESPOSTA, "vou trabalhar");
+        ensaio.registrarVoto("b", Voto.Escolha.SIM, RESPOSTA, null);
+
+        assertFalse(ensaio.registrarMotivo("a", "outro motivo"));
+        assertFalse(ensaio.registrarMotivo("b", "outro motivo"));
+
+        assertEquals("vou trabalhar", ensaio.votos().get(0).motivo());
+        assertNull(ensaio.votos().get(1).motivo());
+    }
+
+    @Test
+    @DisplayName("T027/FR-007: o relatório traz o motivo de cada NAO de elegível (null quando não informou)")
+    void gerarRelatorio_trazOsMotivosDoNao() {
+        Ensaio ensaio = ensaioAberto();
+        ensaio.registrarVoto("a", Voto.Escolha.NAO, RESPOSTA, "vou trabalhar");
+        ensaio.registrarVoto("b", Voto.Escolha.NAO, RESPOSTA, null);
+        ensaio.registrarVoto("c", Voto.Escolha.SIM, RESPOSTA, null);
+
+        RelatorioVotacao relatorio = ensaio.gerarRelatorio(new RegraDeQuorum(), Set.of("a", "b", "c", "d"));
+
+        assertEquals(2, relatorio.motivosDoNao().size());
+        assertTrue(relatorio.motivosDoNao().contains(new MotivoDoNao("a", "vou trabalhar")));
+        assertTrue(relatorio.motivosDoNao().contains(new MotivoDoNao("b", null)));
+    }
+
+    @Test
+    @DisplayName("T027/FR-018: o NAO de quem saiu do cadastro não entra nos motivos do relatório")
+    void gerarRelatorio_motivosIgnoramQuemSaiuDoCadastro() {
+        Ensaio ensaio = ensaioAberto();
+        ensaio.registrarVoto("saiu", Voto.Escolha.NAO, RESPOSTA, "vou trabalhar");
+
+        RelatorioVotacao relatorio = ensaio.gerarRelatorio(new RegraDeQuorum(), Set.of("a"));
+
+        assertTrue(relatorio.motivosDoNao().isEmpty());
+    }
+
+    // ---- T037: chegada (FR-012 a FR-015) ----
+
+    private static final String CHEGOU = "a";
+    private static final Duration ANTES_DA_JANELA = Duration.ofMinutes(30);
+    private static final Duration DURACAO_DA_JANELA = Duration.ofHours(3);
+
+    private static Ensaio ensaioConfirmadoComSim(String... quemVotouSim) {
+        return ensaioConfirmadoCom(java.util.Arrays.stream(quemVotouSim)
+                .map(integrante -> votoDe(integrante, Voto.Escolha.SIM))
+                .toArray(Voto[]::new));
+    }
+
+    private static Voto votoDe(String integrante, Voto.Escolha escolha) {
+        return new Voto(integrante, "id-chegada", escolha, CRIADO_EM);
+    }
+
+    private static Ensaio ensaioConfirmadoCom(Voto... votos) {
+        return Ensaio.reconstituicao(
+                        "id-chegada",
+                        TipoEnsaio.VOCAL,
+                        "20/12/2026 19:00",
+                        "Estúdio X",
+                        CRIADO_EM,
+                        CRIADO_EM.plus(Duration.ofHours(24)),
+                        Ensaio.Status.ENCERRADA,
+                        Ensaio.DecisaoFinal.CONFIRMADO)
+                .inicioEm(INICIO_20_12)
+                .votos(List.of(votos))
+                .build();
+    }
+
+    private static Ensaio ensaioComDecisao(
+            Ensaio.DecisaoFinal decisao, @org.jspecify.annotations.Nullable Instant inicio) {
+        return Ensaio.reconstituicao(
+                        "id-chegada",
+                        TipoEnsaio.VOCAL,
+                        "20/12/2026 19:00",
+                        "Estúdio X",
+                        CRIADO_EM,
+                        CRIADO_EM.plus(Duration.ofHours(24)),
+                        Ensaio.Status.ENCERRADA,
+                        decisao)
+                .inicioEm(inicio)
+                .votos(List.of(new Voto(CHEGOU, "id-chegada", Voto.Escolha.SIM, CRIADO_EM)))
+                .build();
+    }
+
+    @ParameterizedTest(name = "{0} s em relação ao início: janela aberta = {1}")
+    @CsvSource({"-1801, false", "-1800, true", "-1, true", "0, true", "10799, true", "10800, false", "10801, false"})
+    @DisplayName("T037/FR-013: a janela de chegada vai de inicioEm − 30 min (inclusive) até inicioEm + 3h (exclusive)")
+    void janelaDeChegadaAberta_limites(long segundosEmRelacaoAoInicio, boolean esperado) {
+        Ensaio ensaio = ensaioConfirmadoComSim(CHEGOU);
+
+        assertEquals(esperado, ensaio.janelaDeChegadaAberta(INICIO_20_12.plusSeconds(segundosEmRelacaoAoInicio)));
+    }
+
+    @ParameterizedTest(name = "decisão {0}")
+    @EnumSource(
+            value = Ensaio.DecisaoFinal.class,
+            names = {"PENDENTE", "CANCELADO", "REALIZADO"})
+    @DisplayName("T037/FR-012: só ensaio CONFIRMADO tem janela de chegada aberta")
+    void janelaDeChegadaAberta_decisaoNaoConfirmada_fechada(Ensaio.DecisaoFinal decisao) {
+        assertFalse(ensaioComDecisao(decisao, INICIO_20_12).janelaDeChegadaAberta(INICIO_20_12));
+    }
+
+    @Test
+    @DisplayName("T037: ensaio sem inicioEm (texto livre antigo) nunca tem janela de chegada aberta")
+    void janelaDeChegadaAberta_semInicioEm_fechada() {
+        assertFalse(ensaioComDecisao(Ensaio.DecisaoFinal.CONFIRMADO, null).janelaDeChegadaAberta(INICIO_20_12));
+    }
+
+    @ParameterizedTest(name = "{0} s em relação ao início")
+    @CsvSource({"-1800", "-600", "0", "3600", "10799"})
+    @DisplayName(
+            "T037/FR-012: quem votou SIM e chega dentro da janela (limites inclusive) tem a chegada REGISTRADA e gravada")
+    void registrarChegada_dentroDaJanela_registra(long segundosEmRelacaoAoInicio) {
+        Ensaio ensaio = ensaioConfirmadoComSim(CHEGOU);
+        Instant agora = INICIO_20_12.plusSeconds(segundosEmRelacaoAoInicio);
+
+        assertEquals(ResultadoChegada.REGISTRADA, ensaio.registrarChegada(CHEGOU, agora));
+
+        assertEquals(List.of(new Presenca(CHEGOU, agora)), ensaio.presencas());
+        assertEquals(Optional.of(new Presenca(CHEGOU, agora)), ensaio.presencaDe(CHEGOU));
+    }
+
+    @ParameterizedTest(name = "{0} s em relação ao início")
+    @CsvSource({"-1801", "10800"})
+    @DisplayName("T037/FR-014: 1 s antes de −30 min e exatamente em +3h dá FORA_DA_JANELA e não grava nada")
+    void registrarChegada_foraDaJanela_naoRegistra(long segundosEmRelacaoAoInicio) {
+        Ensaio ensaio = ensaioConfirmadoComSim(CHEGOU);
+
+        assertEquals(
+                ResultadoChegada.FORA_DA_JANELA,
+                ensaio.registrarChegada(CHEGOU, INICIO_20_12.plusSeconds(segundosEmRelacaoAoInicio)));
+
+        assertTrue(ensaio.presencas().isEmpty());
+    }
+
+    @ParameterizedTest(name = "decisão {0}")
+    @EnumSource(
+            value = Ensaio.DecisaoFinal.class,
+            names = {"PENDENTE", "CANCELADO", "REALIZADO"})
+    @DisplayName("T037/FR-014: ensaio PENDENTE, CANCELADO ou REALIZADO dá FORA_DA_JANELA, mesmo no horário marcado")
+    void registrarChegada_ensaioNaoConfirmado_foraDaJanela(Ensaio.DecisaoFinal decisao) {
+        Ensaio ensaio = ensaioComDecisao(decisao, INICIO_20_12);
+
+        assertEquals(ResultadoChegada.FORA_DA_JANELA, ensaio.registrarChegada(CHEGOU, INICIO_20_12));
+
+        assertTrue(ensaio.presencas().isEmpty());
+    }
+
+    @Test
+    @DisplayName("T037/FR-014: ensaio CONFIRMADO sem inicioEm dá FORA_DA_JANELA")
+    void registrarChegada_semInicioEm_foraDaJanela() {
+        Ensaio ensaio = ensaioComDecisao(Ensaio.DecisaoFinal.CONFIRMADO, null);
+
+        assertEquals(ResultadoChegada.FORA_DA_JANELA, ensaio.registrarChegada(CHEGOU, INICIO_20_12));
+
+        assertTrue(ensaio.presencas().isEmpty());
+    }
+
+    @ParameterizedTest(name = "voto {0}")
+    @EnumSource(
+            value = Voto.Escolha.class,
+            names = {"NAO", "NAO_RESPONDEU"})
+    @DisplayName("T037/FR-012: quem votou NAO ou NAO_RESPONDEU dá NAO_CONFIRMOU e não grava presença")
+    void registrarChegada_votoNaoSim_naoConfirmou(Voto.Escolha escolha) {
+        Ensaio ensaio = ensaioConfirmadoCom(votoDe(CHEGOU, escolha));
+
+        assertEquals(ResultadoChegada.NAO_CONFIRMOU, ensaio.registrarChegada(CHEGOU, INICIO_20_12));
+
+        assertTrue(ensaio.presencas().isEmpty());
+    }
+
+    @Test
+    @DisplayName("T037/FR-012: quem não tem voto nenhum dá NAO_CONFIRMOU e não grava presença")
+    void registrarChegada_semVoto_naoConfirmou() {
+        Ensaio ensaio = ensaioConfirmadoComSim("outro");
+
+        assertEquals(ResultadoChegada.NAO_CONFIRMOU, ensaio.registrarChegada(CHEGOU, INICIO_20_12));
+
+        assertTrue(ensaio.presencas().isEmpty());
+    }
+
+    @Test
+    @DisplayName("T037/FR-015: a segunda chegada dá JA_REGISTRADA e mantém o primeiro horário")
+    void registrarChegada_repetida_mantemOPrimeiroHorario() {
+        Ensaio ensaio = ensaioConfirmadoComSim(CHEGOU);
+        Instant primeira = INICIO_20_12.minusSeconds(300);
+
+        ensaio.registrarChegada(CHEGOU, primeira);
+        ResultadoChegada segunda = ensaio.registrarChegada(CHEGOU, INICIO_20_12.plusSeconds(600));
+
+        assertEquals(ResultadoChegada.JA_REGISTRADA, segunda);
+        assertEquals(List.of(new Presenca(CHEGOU, primeira)), ensaio.presencas());
+    }
+
+    @Test
+    @DisplayName("T037/FR-014: fora da janela vale mais do que não ter confirmado")
+    void registrarChegada_foraDaJanelaEQuemNaoConfirmou_foraDaJanela() {
+        Ensaio ensaio = ensaioConfirmadoComSim("outro");
+
+        assertEquals(
+                ResultadoChegada.FORA_DA_JANELA,
+                ensaio.registrarChegada(
+                        CHEGOU, INICIO_20_12.minus(ANTES_DA_JANELA).minusSeconds(1)));
+    }
+
+    @Test
+    @DisplayName("T037/FR-015: fora da janela vale mais do que já ter chegada registrada")
+    void registrarChegada_foraDaJanelaComPresenca_foraDaJanela() {
+        Ensaio ensaio = ensaioConfirmadoComSim(CHEGOU);
+        ensaio.registrarChegada(CHEGOU, INICIO_20_12);
+
+        assertEquals(
+                ResultadoChegada.FORA_DA_JANELA, ensaio.registrarChegada(CHEGOU, INICIO_20_12.plus(DURACAO_DA_JANELA)));
+    }
+
+    @Test
+    @DisplayName("T037: votouSim é verdadeiro só para quem votou SIM")
+    void votouSim_soParaQuemVotouSim() {
+        Ensaio ensaio = ensaioConfirmadoCom(votoDe(CHEGOU, Voto.Escolha.SIM), votoDe("b", Voto.Escolha.NAO));
+
+        assertTrue(ensaio.votouSim(CHEGOU));
+        assertFalse(ensaio.votouSim("b"));
+        assertFalse(ensaio.votouSim("c"));
+    }
+
+    @Test
+    @DisplayName("T037: presencaDe é vazio para quem ainda não chegou")
+    void presencaDe_semChegada_vazio() {
+        assertEquals(Optional.empty(), ensaioConfirmadoComSim(CHEGOU).presencaDe(CHEGOU));
+    }
+
+    @Test
+    @DisplayName("T037/FR-013: remarcar limpa as presenças, porque a janela passa a valer para a nova data")
+    void remarcar_limpaAsPresencas() {
+        Ensaio ensaio = ensaioConfirmadoComSim(CHEGOU);
+        ensaio.registrarChegada(CHEGOU, INICIO_20_12);
+
+        ensaio.remarcar("21/12/2026 20:30", REMARCADO_EM);
+
+        assertTrue(ensaio.presencas().isEmpty());
+        assertEquals(Optional.empty(), ensaio.presencaDe(CHEGOU));
     }
 }

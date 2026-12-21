@@ -28,8 +28,9 @@ public class RehearsalVotingConfig {
     public RehearsalLifecycleService rehearsalLifecycleService(
             RehearsalRepositoryPort repositorio,
             NotificationPort notificacao,
+            ClockPort relogio,
             LeaderPolicyPort politicaDeLider,
             IntegranteRepositoryPort integrantes) {
-        return new RehearsalLifecycleService(repositorio, notificacao, politicaDeLider, integrantes);
+        return new RehearsalLifecycleService(repositorio, notificacao, relogio, politicaDeLider, integrantes);
     }
 }

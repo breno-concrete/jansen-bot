@@ -41,6 +41,14 @@ public class PostgresRehearsalAdapter implements RehearsalRepositoryPort {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Ensaio> buscarConfirmados() {
+        return repository.findByDecisaoFinal(Ensaio.DecisaoFinal.CONFIRMADO).stream()
+                .map(EnsaioJpaEntity::paraDominio)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<Ensaio> buscarMaisRecente(@Nullable TipoEnsaio tipo) {
         Optional<EnsaioJpaEntity> ensaio = tipo == null
                 ? repository.findFirstByOrderByCriadoEmDesc()
@@ -55,5 +63,13 @@ public class PostgresRehearsalAdapter implements RehearsalRepositoryPort {
                 ? repository.findFirstByDecisaoFinalOrderByCriadoEmDesc(Ensaio.DecisaoFinal.PENDENTE)
                 : repository.findFirstByTipoAndDecisaoFinalOrderByCriadoEmDesc(tipo, Ensaio.DecisaoFinal.PENDENTE);
         return ensaio.map(EnsaioJpaEntity::paraDominio);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Ensaio> buscarAguardandoMotivo(String integranteId) {
+        return repository.buscarAguardandoMotivo(Ensaio.Status.VOTACAO_ABERTA, integranteId).stream()
+                .map(EnsaioJpaEntity::paraDominio)
+                .toList();
     }
 }

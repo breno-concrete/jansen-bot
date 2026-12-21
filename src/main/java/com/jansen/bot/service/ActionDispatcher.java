@@ -32,7 +32,6 @@ public class ActionDispatcher {
     private final EvolutionClient evolutionClient;
     private final AppProperties properties;
     private final ShowService showService;
-    private final ArrivalService arrivalService;
     private final MemberOfMonthService memberOfMonthService;
     private final MusicSuggestionService musicSuggestionService;
     private final RehearsalCounterService rehearsalCounterService;
@@ -45,7 +44,6 @@ public class ActionDispatcher {
             EvolutionClient evolutionClient,
             AppProperties properties,
             ShowService showService,
-            ArrivalService arrivalService,
             MemberOfMonthService memberOfMonthService,
             MusicSuggestionService musicSuggestionService,
             RehearsalCounterService rehearsalCounterService,
@@ -56,7 +54,6 @@ public class ActionDispatcher {
         this.evolutionClient = evolutionClient;
         this.properties = properties;
         this.showService = showService;
-        this.arrivalService = arrivalService;
         this.memberOfMonthService = memberOfMonthService;
         this.musicSuggestionService = musicSuggestionService;
         this.rehearsalCounterService = rehearsalCounterService;
@@ -94,7 +91,7 @@ public class ActionDispatcher {
             case BotAction.CANCELAR_SHOW -> handleCancelShow(memberPhone);
 
             // Chegada
-            case BotAction.REGISTRAR_CHEGADA -> arrivalService.registerArrival(memberPhone);
+            case BotAction.REGISTRAR_CHEGADA -> handleChegada(memberPhone, dados);
 
             // Membro do mês
             case BotAction.ABERTURA_VOTACAO_MEMBRO -> handleOpenMemberVote(memberPhone);
@@ -160,6 +157,12 @@ public class ActionDispatcher {
         } catch (NaoAutorizadoException e) {
             return "Só admin pode confirmar ou cancelar ensaio, beleza?";
         }
+    }
+
+    /** FR-012: a chegada é registrada pelo serviço novo; "" quer dizer que o bot não responde. */
+    private String handleChegada(String memberPhone, ClaudeAction.ActionData dados) {
+        TipoEnsaio tipo = dados != null ? tipoOuNulo(dados.tipoEnsaio()) : null;
+        return ciclo.registrarChegada(memberPhone, tipo);
     }
 
     /** P-034: sem tipo (ou tipo desconhecido) o ensaio é geral. */
@@ -256,7 +259,9 @@ public class ActionDispatcher {
      * integrante (FR-005) ou o ignora em silêncio (FR-020), então o WebhookService não envia mais nada.
      */
     private String handleVotoDePresenca(String memberPhone, ClaudeAction.ActionData dados, Voto.Escolha escolha) {
-        votacao.registrarVoto(memberPhone, escolha, dados != null ? tipoOuNulo(dados.tipoEnsaio()) : null);
+        TipoEnsaio tipo = dados != null ? tipoOuNulo(dados.tipoEnsaio()) : null;
+        String motivo = dados != null ? dados.motivo() : null;
+        votacao.registrarVoto(memberPhone, escolha, tipo, motivo);
         return "";
     }
 

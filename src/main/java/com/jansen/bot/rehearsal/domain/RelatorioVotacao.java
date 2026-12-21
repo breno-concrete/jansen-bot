@@ -2,6 +2,7 @@ package com.jansen.bot.rehearsal.domain;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 
 /**
  * Resumo gerado ao encerrar uma votação (data-model.md § RelatorioVotacao; FR-010/FR-011).
@@ -15,7 +16,19 @@ public record RelatorioVotacao(
         int confirmados,
         int recusados,
         int naoRespondeu,
-        boolean abaixoDoQuorum) {
+        boolean abaixoDoQuorum,
+        List<MotivoDoNao> motivosDoNao) {
+
+    /** Relatório sem motivos (spec-001). */
+    public RelatorioVotacao(
+            String ensaioId,
+            int totalIntegrantesElegiveis,
+            int confirmados,
+            int recusados,
+            int naoRespondeu,
+            boolean abaixoDoQuorum) {
+        this(ensaioId, totalIntegrantesElegiveis, confirmados, recusados, naoRespondeu, abaixoDoQuorum, List.of());
+    }
 
     public RelatorioVotacao {
         // FR-018

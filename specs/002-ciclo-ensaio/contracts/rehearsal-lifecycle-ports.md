@@ -9,7 +9,7 @@ proposta do plano; a assinatura final se define nas tasks (como na spec-001).
 |---|---|---|---|
 | `decidir(telefone, vaiTer, tipo?)` | líder | `CONFIRMADO` ou `CANCELADO` + aviso aos convocados | FR-001–FR-003, FR-005 |
 | `cancelar(telefone, tipo?)` | líder | `CANCELADO` + aviso; votação não reabre | FR-019, FR-020 |
-| `registrarChegada(telefone)` | integrante | grava `Presenca` e responde com o horário, ou responde por que não registrou | FR-012–FR-015, FR-026 |
+| `registrarChegada(telefone, tipo?)` | integrante | grava `Presenca` e responde com o horário, ou responde por que não registrou | FR-012–FR-015, FR-026 |
 | `encerrar(telefone)` (`acabou`) | líder | `REALIZADO` + anúncio com o total | FR-017, FR-021, FR-023 |
 | `processarCiclo()` | scheduler | lembretes 24h/2h e encerramento automático +3h | FR-010, FR-011, FR-018 |
 | `contarRealizados()` | qualquer | total antigo + novo | FR-022 |

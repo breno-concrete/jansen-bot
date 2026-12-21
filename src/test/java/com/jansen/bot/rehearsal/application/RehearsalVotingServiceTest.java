@@ -2,6 +2,7 @@ package com.jansen.bot.rehearsal.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -355,6 +356,167 @@ class RehearsalVotingServiceTest {
         assertTrue(texto.contains("ensaios abertos: vocal, geral"), "deve listar os abertos: " + mensagem);
     }
 
+    private static final String PEDIDO_DE_MOTIVO =
+            "Sua resposta *NÃO* foi registrada.\nQual o motivo? Responda em uma mensagem.";
+
+    @Test
+    @DisplayName("T028/FR-009: NAO sem motivo manda UMA mensagem, a do pedido de motivo, e deixa o voto aguardando")
+    void registrarVoto_naoSemMotivo_pedeOMotivoEmUmaMensagem() {
+        Ensaio ensaio = service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "2026-09-25 19:00", "Estúdio X");
+
+        service.registrarVoto(MEMBRO, Voto.Escolha.NAO, null, null);
+
+        assertEquals(List.of(MEMBRO + ": " + PEDIDO_DE_MOTIVO), notificacao.paraIntegrante);
+        assertEquals(
+                List.of(new Voto(MEMBRO_ID, ensaio.id(), Voto.Escolha.NAO, AGORA, null, true)),
+                ultimoSalvo().votos());
+    }
+
+    @Test
+    @DisplayName("T028/FR-007: NAO com motivo confirma com 'Motivo: ...' e não pede o motivo")
+    void registrarVoto_naoComMotivo_confirmaComOMotivoSemPedir() {
+        Ensaio ensaio = service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "2026-09-25 19:00", "Estúdio X");
+
+        service.registrarVoto(MEMBRO, Voto.Escolha.NAO, null, "vou trabalhar");
+
+        assertEquals(
+                List.of(MEMBRO + ": Sua resposta *NÃO* foi registrada.\nMotivo: vou trabalhar"),
+                notificacao.paraIntegrante);
+        assertEquals(
+                List.of(new Voto(MEMBRO_ID, ensaio.id(), Voto.Escolha.NAO, AGORA, "vou trabalhar", false)),
+                ultimoSalvo().votos());
+    }
+
+    @Test
+    @DisplayName("T028/FR-009: registrarMotivo com voto aguardando grava, salva, confirma e devolve true")
+    void registrarMotivo_votoAguardando_gravaSalvaEConfirma() {
+        Ensaio ensaio = service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "2026-09-25 19:00", "Estúdio X");
+        service.registrarVoto(MEMBRO, Voto.Escolha.NAO, null, null);
+        notificacao.paraIntegrante.clear();
+
+        boolean registrou = service.registrarMotivo(MEMBRO, "vou trabalhar");
+
+        assertTrue(registrou);
+        assertEquals(
+                List.of(new Voto(MEMBRO_ID, ensaio.id(), Voto.Escolha.NAO, AGORA, "vou trabalhar", false)),
+                ultimoSalvo().votos());
+        assertEquals(List.of(MEMBRO + ": Motivo registrado: vou trabalhar"), notificacao.paraIntegrante);
+    }
+
+    @Test
+    @DisplayName("T028/FR-009: registrarMotivo sem voto aguardando devolve false e não envia nada")
+    void registrarMotivo_semVotoAguardando_devolveFalseSemEnviar() {
+        service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "2026-09-25 19:00", "Estúdio X");
+        service.registrarVoto(MEMBRO, Voto.Escolha.NAO, null, "vou trabalhar");
+        notificacao.paraIntegrante.clear();
+
+        assertFalse(service.registrarMotivo(MEMBRO, "outro motivo"));
+        assertFalse(service.registrarMotivo(MEMBRO_2, "qualquer coisa"));
+
+        assertTrue(notificacao.paraIntegrante.isEmpty());
+        assertEquals("vou trabalhar", ultimoSalvo().votos().get(0).motivo());
+    }
+
+    @Test
+    @DisplayName("T028/FR-009: registrarMotivo com texto em branco devolve false, não grava e não envia")
+    void registrarMotivo_textoEmBranco_devolveFalse() {
+        service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "2026-09-25 19:00", "Estúdio X");
+        service.registrarVoto(MEMBRO, Voto.Escolha.NAO, null, null);
+        notificacao.paraIntegrante.clear();
+
+        assertFalse(service.registrarMotivo(MEMBRO, "   "));
+        assertFalse(service.registrarMotivo(MEMBRO, null));
+
+        assertTrue(notificacao.paraIntegrante.isEmpty());
+        assertTrue(ultimoSalvo().votos().get(0).aguardandoMotivo());
+    }
+
+    @Test
+    @DisplayName("T028/FR-009: com dois ensaios abertos aguardando, o motivo vale nos dois e vai uma confirmação só")
+    void registrarMotivo_doisEnsaiosAguardando_gravaNosDoisComUmaConfirmacao() {
+        Ensaio vocal = service.criarEnsaio(LIDER, TipoEnsaio.VOCAL, "2026-09-25 19:00", "Estúdio X");
+        Ensaio geral = service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "2026-09-26 19:00", "Estúdio Y");
+        service.registrarVoto(MEMBRO, Voto.Escolha.NAO, TipoEnsaio.VOCAL, null);
+        service.registrarVoto(MEMBRO, Voto.Escolha.NAO, TipoEnsaio.GERAL, null);
+        notificacao.paraIntegrante.clear();
+
+        assertTrue(service.registrarMotivo(MEMBRO, "vou viajar"));
+
+        assertEquals("vou viajar", vocal.votos().get(0).motivo());
+        assertFalse(vocal.votos().get(0).aguardandoMotivo());
+        assertEquals("vou viajar", geral.votos().get(0).motivo());
+        assertFalse(geral.votos().get(0).aguardandoMotivo());
+        assertEquals(List.of(MEMBRO + ": Motivo registrado: vou viajar"), notificacao.paraIntegrante);
+    }
+
+    @Test
+    @DisplayName("T028/FR-016: com a votação encerrada, registrarMotivo devolve false e não envia nada")
+    void registrarMotivo_votacaoEncerrada_devolveFalse() {
+        Ensaio ensaio = service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "01/11/2026 17:30", "igreja");
+        service.registrarVoto(MEMBRO, Voto.Escolha.NAO, null, null);
+        service.registrarVoto(MEMBRO_2, Voto.Escolha.SIM, null);
+        assertEquals(
+                Ensaio.Status.ENCERRADA,
+                repositorio.buscarPorId(ensaio.id()).orElseThrow().status());
+        notificacao.paraIntegrante.clear();
+
+        assertFalse(service.registrarMotivo(MEMBRO, "vou trabalhar"));
+
+        assertTrue(notificacao.paraIntegrante.isEmpty());
+        assertNull(ensaio.votos().get(0).motivo());
+    }
+
+    @Test
+    @DisplayName("T028/FR-007: o relatório lista cada 'não' com o motivo ou 'não informou', na ordem do cadastro")
+    void relatorio_listaOsMotivosDoNaoNaOrdemDoCadastro() {
+        service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "01/11/2026 17:30", "igreja");
+
+        service.registrarVoto(MEMBRO_2, Voto.Escolha.NAO, null, null);
+        service.registrarVoto(MEMBRO, Voto.Escolha.NAO, null, "vou trabalhar");
+
+        assertEquals(1, notificacao.paraLider.size());
+        assertTrue(
+                notificacao
+                        .paraLider
+                        .get(0)
+                        .contains("Presença: 0,0% (0 de 2)"
+                                + "\n\n*Motivos do não:*\n- Nome 1111: vou trabalhar\n- Nome 2222: não informou"),
+                notificacao.paraLider.get(0));
+        assertTrue(
+                notificacao
+                        .paraLider
+                        .get(0)
+                        .endsWith("\n\nA confirmação ficou abaixo de 50%. O ensaio vai acontecer mesmo assim?"),
+                "a pergunta de quórum baixo continua no fim");
+    }
+
+    @Test
+    @DisplayName("T028/FR-007: o relatório sem nenhum 'não' não traz a seção de motivos")
+    void relatorio_semNao_naoTrazSecaoDeMotivos() {
+        service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "01/11/2026 17:30", "igreja");
+
+        service.registrarVoto(MEMBRO, Voto.Escolha.SIM, null);
+        service.registrarVoto(MEMBRO_2, Voto.Escolha.SIM, null);
+
+        assertFalse(notificacao.paraLider.get(0).contains("Motivos do não"));
+    }
+
+    @Test
+    @DisplayName("T028/FR-007: o relatório com 'não' e quórum atingido traz a seção logo depois da linha de presença")
+    void relatorio_naoComQuorum_trazSecaoDepoisDaPresenca() {
+        service.criarEnsaio(LIDER, TipoEnsaio.GERAL, "01/11/2026 17:30", "igreja");
+
+        service.registrarVoto(MEMBRO, Voto.Escolha.NAO, null, "vou trabalhar");
+        service.registrarVoto(MEMBRO_2, Voto.Escolha.SIM, null);
+
+        assertTrue(
+                notificacao
+                        .paraLider
+                        .get(0)
+                        .endsWith("Presença: 50,0% (1 de 2)\n\n*Motivos do não:*\n- Nome 1111: vou trabalhar"),
+                notificacao.paraLider.get(0));
+    }
+
     private Ensaio ultimoSalvo() {
         return repositorio.salvos.get(repositorio.salvos.size() - 1);
     }
@@ -416,6 +578,22 @@ class RehearsalVotingServiceTest {
         }
 
         @Override
+        public List<Ensaio> buscarAguardandoMotivo(String integranteId) {
+            return salvos.stream()
+                    .filter(e -> e.status() == Ensaio.Status.VOTACAO_ABERTA)
+                    .filter(e -> e.votos().stream()
+                            .anyMatch(v -> v.integranteId().equals(integranteId) && v.aguardandoMotivo()))
+                    .toList();
+        }
+
+        @Override
+        public List<Ensaio> buscarConfirmados() {
+            return salvos.stream()
+                    .filter(e -> e.decisaoFinal() == Ensaio.DecisaoFinal.CONFIRMADO)
+                    .toList();
+        }
+
+        @Override
         public Optional<Ensaio> buscarMaisRecente(TipoEnsaio tipo) {
             return salvos.stream()
                     .filter(e -> tipo == null || e.tipo() == tipo)
@@ -454,7 +632,10 @@ class RehearsalVotingServiceTest {
                 Confirmados: 1
                 Recusaram: 1
                 Não responderam: 0
-                Presença: 50,0% (1 de 2)""",
+                Presença: 50,0% (1 de 2)
+
+                *Motivos do não:*
+                - Nome 2222: não informou""",
                 notificacao.paraLider.get(0));
     }
 

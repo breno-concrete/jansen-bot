@@ -45,6 +45,13 @@ polling, quórum em aritmética inteira).
      O atalho roda no `WebhookService` antes da IA, como o voto sem IA da T024.
   4. Sem resposta, o motivo fica nulo e o relatório mostra "não informou" (não se grava texto
      fixo no banco).
+  5. Detalhes de implementação (Fase 4, 2026-12-17):
+     - o motivo na mesma mensagem só é reconhecido depois de um separador (`, ; : . -`):
+       `não, vou trabalhar` sim; `não vou trabalhar` continua indo para a IA (estrito, como a T024).
+       Só para "não": `sim, vou chegar atrasado` não é voto;
+     - se o integrante tem dois ensaios abertos aguardando motivo, a mesma mensagem vira o motivo
+       dos dois (é a "próxima mensagem" de cada pedido) e o bot confirma uma vez;
+     - pedido e confirmação do voto saem numa mensagem só.
 - **Rationale**: é o único jeito de "pedir uma vez" sem um estado de conversa no Sheets (que o
   fluxo novo não usa). O estado mora no próprio `Voto`, no Postgres.
 - **Risco aceito**: se a próxima mensagem for outra coisa ("qual o tom da música?"), ela vira
@@ -119,6 +126,22 @@ polling, quórum em aritmética inteira).
   `AbsenceCheckScheduler` ficam (usados pelo relatório mensal) até as specs 008/009.
   Antes de remover: conferir no Sheets que não há ensaio `AGENDADO` pendente.
 - **Rationale**: Strangler Fig (D2): o legado sai quando o último caso de uso dele migrou.
+
+## D17 — Detalhes da chegada (US4)
+
+- **Decision**:
+  - Fim da janela: `inicioEm + 3h` (FR-018) mesmo que o scheduler ainda não tenha encerrado o
+    ensaio. Remarcar limpa as presenças: a janela passa a valer para a nova data.
+  - Uma chegada por vez (`ReentrantLock` no `RehearsalLifecycleService`): `salvar` regrava o
+    ensaio inteiro, então dois `cheguei` simultâneos se sobrescreveriam (mesmo risco da P-036) e
+    quem recebeu "registrada" ficaria com falta. Vale porque o bot roda numa instância só.
+  - Dois ensaios do **mesmo** tipo na janela: vale o que começou primeiro (perguntar o tipo não
+    desempataria). Tipo informado sem ensaio daquele tipo na janela: não registra em outro.
+  - `?` na mensagem nunca é comando. O tipo só conta logo depois de `cheguei`
+    ("cheguei no ensaio geral" sim; "cheguei com o vocal" não).
+- **Rationale**: a presença alimenta a pontuação (spec 008); na dúvida, não grava dado errado.
+- **Efeito conhecido**: a chegada nova vai só para o Postgres. O ranking de pontualidade do
+  relatório mensal ainda lê as chegadas do Sheets e fica sem dados novos até as specs 008/009.
 
 ## Resumo
 

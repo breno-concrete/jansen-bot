@@ -10,8 +10,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public record ClaudeAction(
         @JsonProperty("acao") String acao,
         @JsonProperty("resposta") String resposta,
-        @JsonProperty("dados") ActionData dados
-) {
+        @JsonProperty("dados") ActionData dados) {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ActionData(
             @JsonProperty("rehearsal_id") String rehearsalId,
@@ -35,6 +34,6 @@ public record ClaudeAction(
             @JsonProperty("musica_descricao") String musicaDescricao,
             @JsonProperty("suggestion_id") String suggestionId,
             @JsonProperty("musica_nome") String musicaNome,
-            @JsonProperty("tipo_ensaio") String tipoEnsaio
-    ) {}
+            @JsonProperty("tipo_ensaio") String tipoEnsaio,
+            @JsonProperty("motivo") String motivo) {}
 }
