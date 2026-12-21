@@ -1,4 +1,4 @@
-FROM maven:3.9.6-eclipse-temurin-21-alpine AS maven
+FROM maven:3.10.2-eclipse-temurin-27-alpine AS maven
 # Imagem base: Maven 3.9.6 com Java 21 JDK, Alpine Linux
 # Com apelido para melhor identificação e escrita
 
