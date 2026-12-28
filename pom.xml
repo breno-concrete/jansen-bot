@@ -36,7 +36,7 @@
         <pmd-plugin.version>3.28.0</pmd-plugin.version>
         <spotbugs-plugin.version>4.10.5.0</spotbugs-plugin.version>
         <findsecbugs.version>1.14.0</findsecbugs.version>
-        <pitest.version>1.31.0</pitest.version>
+        <pitest.version>1.31.1</pitest.version>
         <pitest-junit5.version>1.2.3</pitest-junit5.version>
         <sonar-plugin.version>5.9.0.7382</sonar-plugin.version>
         <spotless.version>3.12.0</spotless.version>
@@ -123,12 +123,12 @@
         <dependency>
             <groupId>com.google.auth</groupId>
             <artifactId>google-auth-library-oauth2-http</artifactId>
-            <version>1.60.0</version>
+            <version>1.61.0</version>
         </dependency>
         <dependency>
             <groupId>com.google.auth</groupId>
             <artifactId>google-auth-library-credentials</artifactId>
-            <version>1.60.0</version>
+            <version>1.61.0</version>
         </dependency>
 
         <!-- JSON -->
@@ -146,7 +146,7 @@
         <dependency>
             <groupId>org.jspecify</groupId>
             <artifactId>jspecify</artifactId>
-            <version>1.0.0</version>
+            <version>1.0.1</version>
         </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>
